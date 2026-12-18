@@ -39,3 +39,8 @@ modal = no
 # Copy with Ctrl-C also asks the terminal to sync the system clipboard
 # via OSC-52 (kitty, alacritty, wezterm, ... understand it). Default: yes
 system-clipboard = yes
+
+# Auto-close pairs: typing ( [ { or " inserts the matching closer and puts
+# the cursor between them; typing the closer skips past an inserted one.
+# Default: yes
+auto-pairs = yes

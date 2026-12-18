@@ -38,6 +38,7 @@ Keys
     Ctrl-R        redo
     Ctrl-D        duplicate the current line
     Ctrl-K        delete the whole current line
+    Alt-Up/Down   move the current line up/down one line
     Arrows, Home, End, PgUp/PgDn, Backspace, Del, Enter
 
 Selection and clipboard
@@ -97,6 +98,11 @@ Editing behaviour
   Shift-Tab dedents the current line.
 * Matching brackets: the bracket at the cursor (or just before it) is
   highlighted in blue together with its partner, across lines if needed.
+* Move line: Alt-Up / Alt-Down swap the current line with the line above or
+  below it.
+* Auto-pairs (`auto-pairs = yes`, the default): typing `(`, `[`, `{` or `"`
+  inserts the matching closer and leaves the cursor between them; typing the
+  closer again skips past the one that was just inserted.
 * Auto indent: Enter copies the previous line's leading whitespace, plus one
   extra level when the line opens a block with `{`, `(` or `[`.
 * Wrapping (`wrap = soft|hard|none`, default `soft`):
@@ -140,6 +146,7 @@ See `kilorc.example` for a documented sample. Recognised keys:
     wrap-column N       wrap position override (default 0 = text width)
     modal yes|no        vim-style modal editing (default no)
     system-clipboard yes|no  OSC-52 clipboard sync on copy (default yes)
+    auto-pairs yes|no   auto-close () [] {} and "" (default yes)
 
 Known limitations
 -----------------
@@ -147,8 +154,11 @@ Known limitations
 * Undo history is kept in memory per buffer and older transactions are
   dropped past ~16 MB; like most editors it is not persistent across
   sessions.
-* Strings are highlighted per line, so multi-line strings and languages
-  where `'` is not a string delimiter (e.g. Rust lifetimes) colour oddly.
+* A string opened with `"` or `'` carries its highlighting onto following
+  lines until it is closed, but triple-quoted strings (Python `"""..."""`)
+  and JavaScript template literals (`` `...` ``) are not handled specially.
+  Rust distinguishes `'x'` char literals from `'a` lifetimes; the rarer
+  multi-character or unicode (`'\u{...}'`) char literals are not recognised.
 * The ncurses rewrite suggested by the guide was deliberately not done: the
   hand-written terminal layer is the heart of the tutorial, and the display
   features above build directly on it.

@@ -21,7 +21,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.0.4"
+#define KILO_VERSION "0.0.5"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -42,7 +42,9 @@ enum editorKey {
     SHIFT_ARROW_RIGHT,
     SHIFT_ARROW_UP,
     SHIFT_ARROW_DOWN,
-    SHIFT_TAB
+    SHIFT_TAB,
+    ALT_ARROW_UP,
+    ALT_ARROW_DOWN
 };
 
 enum editorHighlight {
@@ -58,6 +60,7 @@ enum editorHighlight {
 
 #define HL_HIGHLIGHT_NUMBERS (1<<0)
 #define HL_HIGHLIGHT_STRINGS (1<<1)
+#define HL_CHAR_LITERALS     (1<<2) /* ' = char literal ('x') or lifetime ('a) */
 
 enum editorWrap { WRAP_NONE = 0, WRAP_SOFT = 1, WRAP_HARD = 2 };
 enum editorMode { MODE_NORMAL = 0, MODE_INSERT = 1 };
@@ -112,6 +115,7 @@ typedef struct erow {
     char *render;
     unsigned char *hl;
     int hl_open_comment;
+    int hl_open_string; /* quote char of a string carried to the next row (0 = none) */
     int nwrap;   /* number of display segments this row is split into */
     int *wrap;   /* render offset at which each segment starts (NULL if wrap off) */
 } erow;
@@ -146,6 +150,7 @@ struct editorConfig {
     int wrap_column;
     int modal;
     int osc52;
+    int auto_pairs;
     /* editor state */
     int mode;
     struct editorBuffer *buf;
@@ -339,7 +344,7 @@ struct editorSyntax HLDB[] = {
     {"typescript", TS_HL_extensions, JS_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
     {"rust", RS_HL_extensions, RS_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS},
     {"go", GO_HL_extensions, GO_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
     {"shell", SH_HL_extensions, SH_HL_keywords, "#", "", "",
@@ -441,6 +446,7 @@ void editorDuplicateLine(void);
 void editorDeleteWholeLine(void);
 int editorIndentLine(erow *row, int dedent);
 void editorIndentSelection(int dedent);
+void editorMoveLine(int dir);
 void editorUpdateMatchingBrackets(void);
 void initSignalHandlers(void);
 void initEditor(void);
@@ -530,6 +536,10 @@ int editorReadKey() {
                     else if (final_byte == 'B') base = ARROW_DOWN;
                     else if (final_byte == 'C') base = ARROW_RIGHT;
                     if (p2 == 2) return base + 10; /* shifted arrow */
+                    if (p2 == 3) {
+                        if (base == ARROW_UP) return ALT_ARROW_UP;
+                        if (base == ARROW_DOWN) return ALT_ARROW_DOWN;
+                    }
                     return base;
                 } else if (final_byte == 'H') {
                     return HOME_KEY;
@@ -644,6 +654,7 @@ void editorSetDefaults() {
     E.wrap_column = 0;
     E.modal = 0;
     E.osc52 = 1;
+    E.auto_pairs = 1;
 
     E.mode = MODE_NORMAL;
     E.buf = NULL;
@@ -726,6 +737,9 @@ static void editorConfigApply(char *line) {
     } else if (!strcmp(key, "system-clipboard") || !strcmp(key, "osc52")) {
         b = editorConfigBool(val);
         if (b != -1) E.osc52 = b;
+    } else if (!strcmp(key, "auto-pairs")) {
+        b = editorConfigBool(val);
+        if (b != -1) E.auto_pairs = b;
     }
     /* unknown options are silently ignored */
 }
@@ -782,7 +796,7 @@ void editorUpdateSyntax(erow *row) {
         int mce_len = mce ? strlen(mce) : 0;
 
         int prev_sep = 1;
-        int in_string = 0;
+        int in_string = (r->idx > 0) ? CB->row[r->idx - 1].hl_open_string : 0;
         int in_comment = (r->idx > 0 && CB->row[r->idx - 1].hl_open_comment);
 
         int i = 0;
@@ -830,9 +844,31 @@ void editorUpdateSyntax(erow *row) {
                     i++;
                     prev_sep = 1;
                     continue;
-                } else {
-                    if (c == '"' || c == '\'') {
-                        in_string = c;
+                } else if (c == '"') {
+                    in_string = '"';
+                    r->hl[i] = HL_STRING;
+                    i++;
+                    continue;
+                } else if (c == '\'') {
+                    if (CB->syntax->flags & HL_CHAR_LITERALS) {
+                        /* ' is a char literal ('x' or '\x') or a lifetime
+                           like 'a; only the char literal is a string. */
+                        int clen = 0;
+                        if (i + 2 < r->rsize && r->render[i + 1] != '\\' &&
+                            r->render[i + 2] == '\'')
+                            clen = 3;
+                        else if (i + 3 < r->rsize && r->render[i + 1] == '\\' &&
+                                 r->render[i + 3] == '\'')
+                            clen = 4;
+                        if (clen) {
+                            memset(&r->hl[i], HL_STRING, clen);
+                            i += clen;
+                            prev_sep = 1;
+                            continue;
+                        }
+                        /* a lifetime marker: leave it unhighlighted */
+                    } else {
+                        in_string = '\'';
                         r->hl[i] = HL_STRING;
                         i++;
                         continue;
@@ -874,8 +910,10 @@ void editorUpdateSyntax(erow *row) {
             i++;
         }
 
-        int changed = (r->hl_open_comment != in_comment);
+        int changed = (r->hl_open_comment != in_comment) ||
+                      (r->hl_open_string != in_string);
         r->hl_open_comment = in_comment;
+        r->hl_open_string = in_string;
         r = (changed && r->idx + 1 < CB->numrows) ? &CB->row[r->idx + 1] : NULL;
     }
 }
@@ -1019,6 +1057,7 @@ void editorInsertRow(int at, char *s, size_t len) {
     CB->row[at].render = NULL;
     CB->row[at].hl = NULL;
     CB->row[at].hl_open_comment = 0;
+    CB->row[at].hl_open_string = 0;
     CB->row[at].nwrap = 1;
     CB->row[at].wrap = NULL;
     editorUpdateRow(&CB->row[at]);
@@ -1398,10 +1437,46 @@ void editorInsertCharRaw(int c) {
     CB->cx++;
 }
 
+/* Auto-pair support: which closing char an opener introduces (0 = none). */
+static int editorPairCloser(int c) {
+    switch (c) {
+        case '(': return ')';
+        case '[': return ']';
+        case '{': return '}';
+        case '"': return '"';
+        default: return 0;
+    }
+}
+static int editorIsCloser(int c) {
+    return c == ')' || c == ']' || c == '}' || c == '"';
+}
+
 /* Insert a printable character; in hard-wrap mode, first move the current
-   word onto a new line if the cursor is about to pass the wrap column. */
+   word onto a new line if the cursor is about to pass the wrap column. With
+   auto-pairs on, typing an opener also inserts its partner, and typing a
+   closer over an identical existing closer just skips past it. */
 void editorInsertChar(int c) {
-    if (CB->selecting) editorDeleteSelection();
+    if (CB->selecting) {
+        editorDeleteSelection();
+        editorInsertCharRaw(c);
+        return;
+    }
+
+    if (E.auto_pairs) {
+        int close = editorPairCloser(c);
+        if (close) {
+            editorInsertCharRaw(c);
+            editorInsertCharRaw(close);
+            CB->cx--; /* leave the cursor between the pair */
+            return;
+        }
+        if (editorIsCloser(c) && CB->cy < CB->numrows &&
+            CB->cx < CB->row[CB->cy].size &&
+            (unsigned char)CB->row[CB->cy].chars[CB->cx] == c) {
+            CB->cx++; /* skip over the existing closer */
+            return;
+        }
+    }
 
     if (E.wrap_mode == WRAP_HARD && CB->cy < CB->numrows) {
         erow *row = &CB->row[CB->cy];
@@ -1698,6 +1773,41 @@ void editorIndentSelection(int dedent) {
     if (cc < 0) cc = 0;
     CB->cx = cc;
     if (CB->cx > CB->row[CB->cy].size) CB->cx = CB->row[CB->cy].size;
+}
+
+/* Move the current line up (dir < 0) or down (dir > 0) by swapping it with
+   its neighbour. The cursor follows the moved line. */
+void editorMoveLine(int dir) {
+    if (CB->cy < 0 || CB->cy >= CB->numrows) return;
+    int a = CB->cy;
+    int b = a + dir;
+    if (b < 0 || b >= CB->numrows) return;
+
+    editorClearSelection();
+    editorBeginTransaction(0, 0);
+
+    char *old_a = editorUndoSnapRow(&CB->row[a]);
+    char *old_b = editorUndoSnapRow(&CB->row[b]);
+
+    erow tmp = CB->row[a];
+    CB->row[a] = CB->row[b];
+    CB->row[b] = tmp;
+    CB->row[a].idx = a;
+    CB->row[b].idx = b;
+
+    char *new_a = malloc(CB->row[a].size + 1);
+    memcpy(new_a, CB->row[a].chars, CB->row[a].size + 1);
+    char *new_b = malloc(CB->row[b].size + 1);
+    memcpy(new_b, CB->row[b].chars, CB->row[b].size + 1);
+    editorUndoPushRecord(UNDO_REPLACE_ROW, a, old_a, new_a);
+    editorUndoPushRecord(UNDO_REPLACE_ROW, b, old_b, new_b);
+
+    editorEndTransaction();
+
+    CB->cy = b;
+    if (CB->cx > CB->row[CB->cy].size) CB->cx = CB->row[CB->cy].size;
+
+    editorRecomputeSyntaxAll();
 }
 
 /*** word motions (used by modal editing) ***/
@@ -2943,6 +3053,14 @@ void editorProcessKeypress() {
         case SHIFT_TAB:
             if (normal_mode) break;
             editorIndentSelection(1);
+            break;
+
+        case ALT_ARROW_UP:
+            editorMoveLine(-1);
+            break;
+
+        case ALT_ARROW_DOWN:
+            editorMoveLine(1);
             break;
 
         case '\x1b':
