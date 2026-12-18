@@ -1,6 +1,10 @@
 # Compiled binary
 /kilo
 
+# Persistent undo journals
+.*.kilo-history
+.*.kilo-history.tmp
+
 # Editor / OS cruft
 *~
 *.swp

@@ -75,6 +75,11 @@ Each buffer has its own journal (older transactions are dropped past ~16 MB
 so memory stays bounded). The (modified) flag is undo-aware: undoing back to
 the state at the last save clears it, and redoing brings it back.
 
+Undo and redo also survive across sessions: when a file is saved, its journal
+is written to a hidden sibling `.`<name>`.kilo-history` file, which is reloaded
+the next time the file is opened. If the file was edited by anything else in
+the meantime (detected by a content checksum), the stale journal is discarded.
+
 Modal editing (optional, `modal = yes` in the config)
 
     i a A I o O   enter insert mode (a: after cursor, A: end of line,
@@ -152,8 +157,9 @@ Known limitations
 -----------------
 
 * Undo history is kept in memory per buffer and older transactions are
-  dropped past ~16 MB; like most editors it is not persistent across
-  sessions.
+  dropped past ~16 MB; it is persisted to a hidden sibling `.`<name>`.kilo-history`
+  file on save, and discarded again if the source file is changed externally
+  between sessions.
 * A string opened with `"` or `'` carries its highlighting onto following
   lines until it is closed, but triple-quoted strings (Python `"""..."""`)
   and JavaScript template literals (`` `...` ``) are not handled specially.
