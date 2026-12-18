@@ -32,7 +32,7 @@ Keys
 
     Ctrl-S        save (prompts for a name for unnamed buffers)
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
-    Ctrl-F        incremental search (arrows to move between matches)
+    Ctrl-F        incremental search -- regex-aware (arrows move between matches)
     Ctrl-G        go to a specific line number
     Ctrl-Z        undo (u does the same in modal normal mode)
     Ctrl-R        redo
@@ -108,6 +108,12 @@ Editing behaviour
 * Auto-pairs (`auto-pairs = yes`, the default): typing `(`, `[`, `{` or `"`
   inserts the matching closer and leaves the cursor between them; typing the
   closer again skips past the one that was just inserted.
+* Search (Ctrl-F) is regex-aware: the query is a POSIX extended regex
+  (`.`, `*`, `+`, `?`, `[a-z]`, `^`, `$`, `\\|` and so on). Every match is
+  highlighted as you type (the current match in blue, the others in grey) and
+  the arrows step between them. While the pattern is still incomplete it is
+  matched literally instead. Matching is per line: `^`/`$` anchor to the
+  start/end of a line and patterns cannot span lines.
 * Auto indent: Enter copies the previous line's leading whitespace, plus one
   extra level when the line opens a block with `{`, `(` or `[`.
 * Wrapping (`wrap = soft|hard|none`, default `soft`):

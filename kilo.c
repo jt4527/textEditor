@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <signal.h>
+#include <regex.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -21,7 +22,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.0.6"
+#define KILO_VERSION "0.0.7"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -55,7 +56,8 @@ enum editorHighlight {
     HL_KEYWORD2,
     HL_STRING,
     HL_NUMBER,
-    HL_MATCH
+    HL_MATCH,
+    HL_MATCHALL
 };
 
 #define HL_HIGHLIGHT_NUMBERS (1<<0)
@@ -929,6 +931,7 @@ int editorSyntaxToColor(int hl) {
         case HL_STRING: return 35;
         case HL_NUMBER: return 31;
         case HL_MATCH: return 34;
+        case HL_MATCHALL: return 90;
         default: return 37;
     }
 }
@@ -2339,22 +2342,74 @@ void editorSave() {
 
 /*** find ***/
 
+/* Search overlay state (live while the search prompt is open). */
+static int *find_rows;
+static int *find_rx0;
+static int *find_rx1;
+static int find_n, find_cap;
+static int *find_hl_rows;   /* rows whose hl[] we overlaid, to restore */
+static int find_hl_n, find_hl_cap;
+static int find_last_tracked;
+
+static void findAddMatch(int row, int rx0, int rx1) {
+    if (find_n == find_cap) {
+        find_cap = find_cap ? find_cap * 2 : 16;
+        find_rows = realloc(find_rows, sizeof(int) * find_cap);
+        find_rx0 = realloc(find_rx0, sizeof(int) * find_cap);
+        find_rx1 = realloc(find_rx1, sizeof(int) * find_cap);
+    }
+    find_rows[find_n] = row;
+    find_rx0[find_n] = rx0;
+    find_rx1[find_n] = rx1;
+    find_n++;
+}
+
+/* Overlay a match and remember the row (once) so it can be restored later. */
+static void findOverlayRow(int row, int rx0, int rx1, int hl) {
+    erow *r = &CB->row[row];
+    if (rx0 < 0) rx0 = 0;
+    if (rx1 > r->rsize) rx1 = r->rsize;
+    if (rx0 < rx1 && row != find_last_tracked) {
+        if (find_hl_n == find_hl_cap) {
+            find_hl_cap = find_hl_cap ? find_hl_cap * 2 : 16;
+            find_hl_rows = realloc(find_hl_rows, sizeof(int) * find_hl_cap);
+        }
+        find_hl_rows[find_hl_n++] = row;
+        find_last_tracked = row;
+    }
+    for (int x = rx0; x < rx1; x++) r->hl[x] = hl;
+}
+
+static void findClearOverlays(void) {
+    for (int i = 0; i < find_hl_n; i++) {
+        int row = find_hl_rows[i];
+        if (row >= 0 && row < CB->numrows) editorUpdateSyntax(&CB->row[row]);
+    }
+    find_hl_n = 0;
+    find_last_tracked = -1;
+}
+
+static void findFreeState(void) {
+    free(find_rows);   find_rows = NULL;
+    free(find_rx0);    find_rx0 = NULL;
+    free(find_rx1);    find_rx1 = NULL;
+    find_n = find_cap = 0;
+    free(find_hl_rows); find_hl_rows = NULL;
+    find_hl_n = find_hl_cap = 0;
+    find_last_tracked = -1;
+}
+
 void editorFindCallback(char *query, int key) {
     static int last_match = -1;
     static int direction = 1;
 
-    static int saved_hl_line;
-    static char *saved_hl = NULL;
-
-    if (saved_hl) {
-        memcpy(CB->row[saved_hl_line].hl, saved_hl, CB->row[saved_hl_line].rsize);
-        free(saved_hl);
-        saved_hl = NULL;
-    }
+    findClearOverlays();
+    find_n = 0;
 
     if (key == '\r' || key == '\x1b') {
         last_match = -1;
         direction = 1;
+        findFreeState();
         return;
     } else if (key == ARROW_RIGHT || key == ARROW_DOWN) {
         direction = 1;
@@ -2366,28 +2421,64 @@ void editorFindCallback(char *query, int key) {
     }
 
     if (last_match == -1) direction = 1;
-    int current = last_match;
-    int i;
-    for (i = 0; i < CB->numrows; i++) {
-        current += direction;
-        if (current == -1) current = CB->numrows - 1;
-        else if (current == CB->numrows) current = 0;
+    if (*query == '\0') return;
 
-        erow *row = &CB->row[current];
-        char *match = strstr(row->render, query);
-        if (match) {
-            last_match = current;
-            CB->cy = current;
-            CB->cx = editorRowRxToCx(row, match - row->render);
-            CB->rowoff = CB->numrows;
-            CB->segoff = 0;
+    /* Treat the query as a POSIX extended regex; if it doesn't compile yet
+       (e.g. while the user is still typing), fall back to a literal search. */
+    regex_t re;
+    int re_ok = (regcomp(&re, query, REG_EXTENDED) == 0);
 
-            saved_hl_line = current;
-            saved_hl = malloc(row->rsize);
-            memcpy(saved_hl, row->hl, row->rsize);
-            memset(&row->hl[match - row->render], HL_MATCH, strlen(query));
-            break;
+    for (int row = 0; row < CB->numrows; row++) {
+        erow *er = &CB->row[row];
+        char *text = er->render;
+        int len = er->rsize;
+
+        if (re_ok) {
+            int off = 0;
+            while (off <= len) {
+                regmatch_t pm[1];
+                int eflags = (off > 0) ? REG_NOTBOL : 0;
+                if (regexec(&re, text + off, 1, pm, eflags) != 0) break;
+                int s = pm[0].rm_so, e = pm[0].rm_eo;
+                if (s < 0 || e < 0 || e < s) break;
+                if (e <= s) { off++; continue; } /* skip zero-width matches */
+                int rx0 = off + s, rx1 = off + e;
+                findAddMatch(row, rx0, rx1);
+                findOverlayRow(row, rx0, rx1, HL_MATCHALL);
+                off = rx1;
+            }
+        } else {
+            int qlen = (int)strlen(query);
+            char *p = text;
+            for (;;) {
+                char *m = strstr(p, query);
+                if (!m) break;
+                int rx0 = (int)(m - text), rx1 = rx0 + qlen;
+                findAddMatch(row, rx0, rx1);
+                findOverlayRow(row, rx0, rx1, HL_MATCHALL);
+                p = m + qlen;
+            }
         }
+    }
+
+    if (re_ok) regfree(&re);
+
+    if (find_n > 0) {
+        int cur = last_match + direction;
+        if (cur < 0) cur = find_n - 1;
+        else if (cur >= find_n) cur = 0;
+
+        int mrow = find_rows[cur];
+        int rx0 = find_rx0[cur];
+        int rx1 = find_rx1[cur];
+        findOverlayRow(mrow, rx0, rx1, HL_MATCH); /* current match, bright */
+        last_match = cur;
+
+        erow *er = &CB->row[mrow];
+        CB->cy = mrow;
+        CB->cx = editorRowRxToCx(er, rx0);
+        CB->rowoff = CB->numrows;
+        CB->segoff = 0;
     }
 }
 
