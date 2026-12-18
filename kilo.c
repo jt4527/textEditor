@@ -302,6 +302,33 @@ char *MK_HL_keywords[] = {
     "define", "endef", "export", "unexport", "override", "vpath", NULL
 };
 
+char *F_HL_extensions[] = {
+    ".f", ".for", ".f77", ".f90", ".f95", ".f03", ".f08",
+    ".F", ".FOR", ".F77", ".F90", ".F95", ".F03", ".F08", NULL
+};
+char *F_HL_keywords[] = {
+    "program", "module", "end", "use", "only", "implicit", "none",
+    "subroutine", "function", "contains", "interface", "procedure", "entry",
+    "if", "then", "else", "elseif", "do", "while", "select", "case",
+    "default", "where", "elsewhere", "forall",
+    "return", "stop", "exit", "cycle", "call", "continue",
+    "intrinsic", "external", "public", "private", "parameter", "allocatable",
+    "pointer", "target", "optional", "intent", "inout", "dimension", "save",
+    "data", "common", "equivalence", "namelist", "bind", "type", "class",
+    "sequence", "result", "pure", "elemental", "recursive", "value",
+    "volatile", "protected", "block", "abstract", "extends", "final",
+    "generic", "operator", "assignment", "true", "false",
+    /* intrinsic types (green) */
+    "integer|", "real|", "complex|", "logical|", "character|", "double|",
+    /* common intrinsics and I/O (green) */
+    "print|", "write|", "read|", "open|", "close|", "format|", "allocate|",
+    "deallocate|", "abs|", "sin|", "cos|", "tan|", "sqrt|", "exp|", "log|",
+    "max|", "min|", "mod|", "int|", "dble|", "char|", "len|", "size|",
+    "shape|", "sum|", "product|", "count|", "maxval|", "minval|",
+    "dot_product|", "matmul|", "transpose|", "trim|", "adjustl|", "adjustr|",
+    "len_trim|", "index|", "scan|", "verify|", "null|", "new_line|", NULL
+};
+
 struct editorSyntax HLDB[] = {
     {"c", C_HL_extensions, C_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
@@ -327,7 +354,9 @@ struct editorSyntax HLDB[] = {
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
     {"ruby", RB_HL_extensions, RB_HL_keywords, "#", "=begin", "=end",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
-    {"make", MK_HL_extensions, MK_HL_keywords, "#", "", "", 0}
+    {"make", MK_HL_extensions, MK_HL_keywords, "#", "", "", 0},
+    {"fortran", F_HL_extensions, F_HL_keywords, "!", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS}
 };
 
 #define HLDB_ENTRIES (sizeof(HLDB) / sizeof(HLDB[0]))

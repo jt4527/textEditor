@@ -117,11 +117,11 @@ Syntax highlighting
 -------------------
 
 Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
-Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby and Make (detected by filename
-extension; `Makefile` / `GNUmakefile` are matched without an extension). See
-the `HLDB` array in `kilo.c`. Adding a language is a matter of adding an
-extension list, a keyword list (suffix a keyword with `|` to colour it as a
-"type") and comment delimiters to `HLDB`.
+Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby, Make and Fortran (detected by
+filename extension; `Makefile` / `GNUmakefile` are matched without an
+extension). See the `HLDB` array in `kilo.c`. Adding a language is a matter of
+adding an extension list, a keyword list (suffix a keyword with `|` to colour
+it as a "type") and comment delimiters to `HLDB`.
 
 Configuration
 -------------
