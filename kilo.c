@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -20,7 +21,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.0.3"
+#define KILO_VERSION "0.0.4"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -40,7 +41,8 @@ enum editorKey {
     SHIFT_ARROW_LEFT = 1010,   /* ARROW_LEFT + 10 */
     SHIFT_ARROW_RIGHT,
     SHIFT_ARROW_UP,
-    SHIFT_ARROW_DOWN
+    SHIFT_ARROW_DOWN,
+    SHIFT_TAB
 };
 
 enum editorHighlight {
@@ -168,6 +170,11 @@ static int editor_gw;        /* width of the line-number gutter (0 if off) */
 static int editor_textcols;  /* text columns available (screencols - gutter) */
 static int editor_wrap_cols; /* wrap width baked into erow.wrap data (0 = off) */
 
+/* Matching-bracket highlight, recomputed every refresh. */
+static int match_valid;
+static int match_row1, match_cx1;
+static int match_row2, match_cx2;
+
 /*** filetypes ***/
 
 char *C_HL_extensions[] = { ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh", NULL };
@@ -249,6 +256,52 @@ char *SH_HL_keywords[] = {
 char *JSON_HL_extensions[] = { ".json", NULL };
 char *JSON_HL_keywords[] = { "true", "false", "null", NULL };
 
+char *MD_HL_extensions[] = { ".md", ".markdown", NULL };
+char *MD_HL_keywords[] = { NULL };
+
+char *HTML_HL_extensions[] = { ".html", ".htm", NULL };
+char *HTML_HL_keywords[] = {
+    "html", "head", "body", "title", "meta", "link", "script", "style",
+    "div", "span", "p", "a", "img", "ul", "ol", "li", "table", "tr", "td",
+    "th", "form", "input", "button", "select", "option", "textarea", "label",
+    "h1", "h2", "h3", "h4", "h5", "h6", "header", "footer", "nav", "main",
+    "section", "article", "aside", "br", "hr", "strong", "em", "small", NULL
+};
+
+char *CSS_HL_extensions[] = { ".css", NULL };
+char *CSS_HL_keywords[] = {
+    "color", "background-color", "border", "margin", "padding", "font-family",
+    "font-size", "font-weight", "text-align", "display", "position", "top",
+    "left", "right", "bottom", "width", "height", "float", "clear", "z-index",
+    "overflow", "cursor", "opacity", "transition", "transform", NULL
+};
+
+char *LUA_HL_extensions[] = { ".lua", NULL };
+char *LUA_HL_keywords[] = {
+    "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
+    "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return",
+    "then", "true", "until", "while",
+    "print|", "pairs|", "ipairs|", "type|", "tonumber|", "tostring|",
+    "require|", "assert|", "error|", "select|", "next|", "string|",
+    "table|", "math|", "io|", "os|", "setmetatable|", "getmetatable|", NULL
+};
+
+char *RB_HL_extensions[] = { ".rb", NULL };
+char *RB_HL_keywords[] = {
+    "def", "end", "if", "elsif", "else", "unless", "while", "until", "for",
+    "do", "class", "module", "begin", "rescue", "ensure", "return", "yield",
+    "true", "false", "nil", "self", "super", "and", "or", "not", "in", "then",
+    "case", "when", "require", "require_relative", "include", "extend",
+    "puts|", "print|", "p|", "gets|", "raise|", "lambda|", "proc|",
+    "attr_accessor|", "attr_reader|", "attr_writer|", NULL
+};
+
+char *MK_HL_extensions[] = { ".mk", ".mak", "Makefile", "makefile", "GNUmakefile", NULL };
+char *MK_HL_keywords[] = {
+    "ifeq", "ifneq", "ifdef", "ifndef", "else", "endif", "include",
+    "define", "endef", "export", "unexport", "override", "vpath", NULL
+};
+
 struct editorSyntax HLDB[] = {
     {"c", C_HL_extensions, C_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
@@ -265,7 +318,16 @@ struct editorSyntax HLDB[] = {
     {"shell", SH_HL_extensions, SH_HL_keywords, "#", "", "",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
     {"json", JSON_HL_extensions, JSON_HL_keywords, "", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS}
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"markdown", MD_HL_extensions, MD_HL_keywords, "", "<!--", "-->", 0},
+    {"html", HTML_HL_extensions, HTML_HL_keywords, "", "<!--", "-->", 0},
+    {"css", CSS_HL_extensions, CSS_HL_keywords, "", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"lua", LUA_HL_extensions, LUA_HL_keywords, "--", "--[[", "]]",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"ruby", RB_HL_extensions, RB_HL_keywords, "#", "=begin", "=end",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"make", MK_HL_extensions, MK_HL_keywords, "#", "", "", 0}
 };
 
 #define HLDB_ENTRIES (sizeof(HLDB) / sizeof(HLDB[0]))
@@ -345,6 +407,13 @@ void editorUndo(void);
 void editorRedo(void);
 int editorBufferDirty(struct editorBuffer *b);
 void editorFreeBufferUndo(struct editorBuffer *b);
+void editorGoToLine(void);
+void editorDuplicateLine(void);
+void editorDeleteWholeLine(void);
+int editorIndentLine(erow *row, int dedent);
+void editorIndentSelection(int dedent);
+void editorUpdateMatchingBrackets(void);
+void initSignalHandlers(void);
 void initEditor(void);
 
 /*** terminal ***/
@@ -447,6 +516,7 @@ int editorReadKey() {
                     case 'D': return ARROW_LEFT;
                     case 'H': return HOME_KEY;
                     case 'F': return END_KEY;
+                    case 'Z': return SHIFT_TAB;
                 }
             }
         } else if (seq[0] == 'O') {
@@ -496,6 +566,41 @@ int getWindowSize(int *rows, int *cols) {
         *rows = ws.ws_row;
         return 0;
     }
+}
+
+/*** signals ***/
+
+static volatile sig_atomic_t sigwinch_pending = 0;
+
+static void handleSigwinch(int sig) {
+    (void)sig;
+    sigwinch_pending = 1;
+}
+
+static void handleSigTerm(int sig) {
+    (void)sig;
+    /* Restore the terminal before terminating so the shell is not left in
+       raw mode. tcsetattr is not strictly async-signal-safe, but this is the
+       accepted convention for small terminal programs. */
+    tcsetattr(STDIN_FILENO, TCSAFLUSH, &E.orig_termios);
+    _exit(128 + sig);
+}
+
+void initSignalHandlers() {
+    struct sigaction sa;
+    memset(&sa, 0, sizeof(sa));
+
+    sa.sa_handler = handleSigwinch;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = SA_RESTART; /* don't interrupt editorReadKey's read() */
+    sigaction(SIGWINCH, &sa, NULL);
+
+    sa.sa_handler = handleSigTerm;
+    sa.sa_flags = 0;
+    sigaction(SIGHUP, &sa, NULL);
+    sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGQUIT, &sa, NULL);
 }
 
 /*** config file (~/.kilorc and ./.kilorc) ***/
@@ -1430,6 +1535,142 @@ void editorDelChar() {
     }
 }
 
+/*** line editing helpers ***/
+
+void editorGoToLine() {
+    char *input = editorPrompt("Go to line: %s (ESC to cancel)", NULL);
+    if (input == NULL) return;
+    int n = atoi(input);
+    free(input);
+    if (n <= 0) {
+        editorSetStatusMessage("Line number must be positive");
+        return;
+    }
+    if (n > CB->numrows) n = CB->numrows;
+    CB->cy = n - 1;
+    CB->cx = 0;
+    /* force a scroll so editorScroll() brings the line into view */
+    CB->rowoff = CB->numrows;
+    CB->segoff = 0;
+    editorSetStatusMessage("Line %d", n);
+}
+
+void editorDuplicateLine() {
+    if (CB->cy >= CB->numrows) return;
+    erow *row = &CB->row[CB->cy];
+    char *copy = malloc(row->size + 1);
+    memcpy(copy, row->chars, row->size);
+    copy[row->size] = '\0';
+    editorBeginTransaction(0, 0);
+    editorInsertRow(CB->cy + 1, copy, row->size);
+    editorEndTransaction();
+    free(copy);
+    /* cursor stays on the original line, at the same column */
+}
+
+void editorDeleteWholeLine() {
+    if (CB->numrows == 0) return;
+    editorBeginTransaction(0, 0);
+    if (CB->numrows == 1) {
+        /* keep a single empty line rather than an empty buffer */
+        erow *row = &CB->row[0];
+        char *oldtext = editorUndoSnapRow(row);
+        row->size = 0;
+        row->chars[0] = '\0';
+        editorUpdateRow(row);
+        editorUndoRecordRow(row, oldtext);
+    } else {
+        editorDelRow(CB->cy);
+        if (CB->cy >= CB->numrows) CB->cy = CB->numrows - 1;
+    }
+    editorEndTransaction();
+    CB->cx = 0;
+    editorClearSelection();
+}
+
+/* Indent (dedent == 0) or dedent one row by a single level. Returns the
+   number of columns added (positive) or removed (negative). */
+int editorIndentLine(erow *row, int dedent) {
+    if (row->size == 0) return 0; /* never add or remove on empty lines */
+
+    char *oldtext = editorUndoSnapRow(row);
+    int delta;
+
+    if (!dedent) {
+        int n = E.soft_tabs ? E.tab_stop : 1;
+        char lead = E.soft_tabs ? ' ' : '\t';
+        char *newtext = malloc(row->size + n + 1);
+        for (int i = 0; i < n; i++) newtext[i] = lead;
+        memcpy(newtext + n, row->chars, row->size);
+        newtext[row->size + n] = '\0';
+        free(row->chars);
+        row->chars = newtext;
+        row->size += n;
+        delta = n;
+    } else {
+        int removed = 0;
+        if (row->chars[0] == '\t') {
+            removed = 1;
+        } else {
+            while (removed < row->size && removed < E.tab_stop &&
+                   row->chars[removed] == ' ')
+                removed++;
+        }
+        if (removed == 0) {
+            free(oldtext);
+            return 0;
+        }
+        memmove(&row->chars[0], &row->chars[removed], row->size - removed);
+        row->size -= removed;
+        row->chars[row->size] = '\0';
+        delta = -removed;
+    }
+
+    editorUpdateRow(row);
+    editorUndoRecordRow(row, oldtext);
+    return delta;
+}
+
+/* Indent or dedent the current line, or every line of a multi-line selection.
+   A multi-line selection is kept (and its endpoints adjusted) so Tab/Shift-Tab
+   can be repeated. */
+void editorIndentSelection(int dedent) {
+    if (CB->cy >= CB->numrows) return;
+
+    int sy1, sx1, sy2, sx2;
+    int multi = CB->selecting &&
+                editorSelectionRange(&sy1, &sx1, &sy2, &sx2) && (sy1 != sy2);
+
+    editorBeginTransaction(0, 0);
+
+    int anchor_row = CB->sy, cursor_row = CB->cy;
+    int delta_s = 0, delta_c = 0;
+
+    if (multi) {
+        for (int r = sy1; r <= sy2; r++) {
+            int d = editorIndentLine(&CB->row[r], dedent);
+            if (r == anchor_row) delta_s = d;
+            if (r == cursor_row) delta_c = d;
+        }
+        editorEndTransaction();
+
+        int mx = CB->sx + delta_s;
+        if (mx < 0) mx = 0;
+        CB->sx = mx;
+        if (CB->sy < CB->numrows && CB->sx > CB->row[CB->sy].size)
+            CB->sx = CB->row[CB->sy].size;
+    } else {
+        delta_c = editorIndentLine(&CB->row[CB->cy], dedent);
+        editorEndTransaction();
+        editorClearSelection();
+    }
+
+    int cc = CB->cx + delta_c;
+    if (cc < 0) cc = 0;
+    CB->cx = cc;
+    if (CB->cx > CB->row[CB->cy].size) CB->cx = CB->row[CB->cy].size;
+}
+
 /*** word motions (used by modal editing) ***/
 
 static int is_word_char(int c) {
@@ -1972,6 +2213,85 @@ void editorScroll() {
     }
 }
 
+/*** matching bracket highlight ***/
+
+static int editorIsBracket(int c) {
+    return c == '(' || c == ')' || c == '[' || c == ']' || c == '{' || c == '}';
+}
+static int editorIsOpenBracket(int c) {
+    return c == '(' || c == '[' || c == '{';
+}
+static int editorBracketMatch(int a, int b) {
+    return (a == '(' && b == ')') || (a == '[' && b == ']') || (a == '{' && b == '}');
+}
+
+/* Move to the next non-empty cell; return 0 at end of file. */
+static int editorBracketNext(int *cy, int *cx) {
+    erow *r = &CB->row[*cy];
+    if (*cx + 1 < r->size) { (*cx)++; return 1; }
+    for (int y = *cy + 1; y < CB->numrows; y++) {
+        if (CB->row[y].size > 0) { *cy = y; *cx = 0; return 1; }
+    }
+    return 0;
+}
+static int editorBracketPrev(int *cy, int *cx) {
+    if (*cx > 0) { (*cx)--; return 1; }
+    for (int y = *cy - 1; y >= 0; y--) {
+        if (CB->row[y].size > 0) { *cy = y; *cx = CB->row[y].size - 1; return 1; }
+    }
+    return 0;
+}
+
+/* If the character at or just before the cursor is a bracket, find its partner
+   and record both positions so the next draw can highlight them. */
+void editorUpdateMatchingBrackets() {
+    match_valid = 0;
+    if (CB->cy >= CB->numrows) return;
+
+    int c = 0, bx = 0;
+    erow *row = &CB->row[CB->cy];
+    if (CB->cx < row->size) { c = (unsigned char)row->chars[CB->cx]; bx = CB->cx; }
+    if (!editorIsBracket(c)) {
+        if (CB->cx > 0) { c = (unsigned char)row->chars[CB->cx - 1]; bx = CB->cx - 1; }
+    }
+    if (!editorIsBracket(c)) return;
+
+    int forward = editorIsOpenBracket(c);
+    int y = CB->cy, x = bx;
+
+    char stack[256];
+    int sp = 0;
+    stack[sp++] = (char)c;
+
+    int fy = -1, fx = -1;
+    while (sp > 0) {
+        if (forward ? !editorBracketNext(&y, &x) : !editorBracketPrev(&y, &x))
+            break;
+        if (sp >= 256) break;
+        int ch = (unsigned char)CB->row[y].chars[x];
+        if (!editorIsBracket(ch)) continue;
+        if (forward) {
+            if (editorIsOpenBracket(ch)) {
+                stack[sp++] = (char)ch;
+            } else if (editorBracketMatch((unsigned char)stack[sp - 1], ch)) {
+                if (--sp == 0) { fy = y; fx = x; break; }
+            }
+        } else {
+            if (!editorIsOpenBracket(ch)) {
+                stack[sp++] = (char)ch;
+            } else if (editorBracketMatch(ch, (unsigned char)stack[sp - 1])) {
+                if (--sp == 0) { fy = y; fx = x; break; }
+            }
+        }
+    }
+
+    if (fy == -1) return;
+
+    match_valid = 1;
+    match_row1 = CB->cy; match_cx1 = bx;
+    match_row2 = fy;     match_cx2 = fx;
+}
+
 void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filerow) {
     int rx0;
     if (editor_wrap_cols > 0) {
@@ -2003,11 +2323,18 @@ void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filerow) {
     int sel1 = 0, sel2 = 0;
     int has_sel = editorSelectionRxRange(row, filerow, &sel1, &sel2);
 
+    int m_rx1 = -1, m_rx2 = -1;
+    if (match_valid) {
+        if (match_row1 == filerow) m_rx1 = editorRowCxToRx(row, match_cx1);
+        if (match_row2 == filerow) m_rx2 = editorRowCxToRx(row, match_cx2);
+    }
+
     int current_color = -1;
     int j;
     for (j = 0; j < len; j++) {
         unsigned char ch = (unsigned char)c[j];
         int selected = has_sel && (rx0 + j) >= sel1 && (rx0 + j) < sel2;
+        int match = (rx0 + j) == m_rx1 || (rx0 + j) == m_rx2;
 
         if (iscntrl(ch)) {
             char sym = (ch <= 26) ? '@' + ch : '?';
@@ -2028,6 +2355,15 @@ void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filerow) {
                 int clen = snprintf(buf, sizeof(buf), "\x1b[%dm", current_color);
                 abAppend(ab, buf, clen);
             }
+        } else if (match) {
+            int color = editorSyntaxToColor(HL_MATCH);
+            if (color != current_color) {
+                char buf[16];
+                int clen = snprintf(buf, sizeof(buf), "\x1b[%dm", color);
+                abAppend(ab, buf, clen);
+                current_color = color;
+            }
+            abAppend(ab, &c[j], 1);
         } else if (hl[j] == HL_NORMAL) {
             if (current_color != -1) {
                 abAppend(ab, "\x1b[39m", 5);
@@ -2108,9 +2444,9 @@ void editorDrawStatusBar(struct abuf *ab) {
                        pre,
                        CB->filename ? CB->filename : "[No Name]", CB->numrows,
                        editorBufferDirty(CB) ? "(modified)" : "");
-    int rlen = snprintf(rstatus, sizeof(rstatus), "%s | %d/%d",
+    int rlen = snprintf(rstatus, sizeof(rstatus), "%s | %d/%d | col %d",
                         CB->syntax ? CB->syntax->filetype : "no ft",
-                        CB->cy + 1, CB->numrows);
+                        CB->cy + 1, CB->numrows, CB->cx + 1);
     if (len > E.screencols) len = E.screencols;
     abAppend(ab, status, len);
     while (len < E.screencols) {
@@ -2135,8 +2471,16 @@ void editorDrawMessageBar(struct abuf *ab) {
 }
 
 void editorRefreshScreen() {
+    if (sigwinch_pending) {
+        sigwinch_pending = 0;
+        if (getWindowSize(&E.screenrows, &E.screencols) == 0) {
+            E.screenrows -= 2;
+            if (E.screenrows < 0) E.screenrows = 0;
+        }
+    }
     editorPrepareLayout();
     editorScroll();
+    editorUpdateMatchingBrackets();
 
     struct abuf ab = ABUF_INIT;
 
@@ -2453,6 +2797,10 @@ void editorProcessKeypress() {
             editorFind();
             break;
 
+        case CTRL_KEY('g'):
+            editorGoToLine();
+            break;
+
         case CTRL_KEY('n'):
             editorAddBuffer(NULL);
             break;
@@ -2468,6 +2816,14 @@ void editorProcessKeypress() {
 
         case CTRL_KEY('w'):
             editorCloseBuffer();
+            break;
+
+        case CTRL_KEY('d'):
+            editorDuplicateLine();
+            break;
+
+        case CTRL_KEY('k'):
+            editorDeleteWholeLine();
             break;
 
         case CTRL_KEY('c'):
@@ -2536,6 +2892,14 @@ void editorProcessKeypress() {
 
         case '\t':
             if (normal_mode) break;
+            {
+                int sy1, sx1, sy2, sx2;
+                if (CB->selecting &&
+                    editorSelectionRange(&sy1, &sx1, &sy2, &sx2) && sy1 != sy2) {
+                    editorIndentSelection(0);
+                    break;
+                }
+            }
             editorBeginTransaction(1, prev_was_char);
             if (E.soft_tabs) {
                 editorInsertTab();
@@ -2545,6 +2909,11 @@ void editorProcessKeypress() {
             }
             editorEndTransaction();
             E.last_char = 1;
+            break;
+
+        case SHIFT_TAB:
+            if (normal_mode) break;
+            editorIndentSelection(1);
             break;
 
         case '\x1b':
@@ -2601,6 +2970,7 @@ int main(int argc, char *argv[]) {
     editorSetDefaults();
     editorLoadConfig();
     enableRawMode();
+    initSignalHandlers();
     initEditor();
 
     E.buf = malloc(sizeof(struct editorBuffer));

@@ -33,8 +33,11 @@ Keys
     Ctrl-S        save (prompts for a name for unnamed buffers)
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
     Ctrl-F        incremental search (arrows to move between matches)
+    Ctrl-G        go to a specific line number
     Ctrl-Z        undo (u does the same in modal normal mode)
     Ctrl-R        redo
+    Ctrl-D        duplicate the current line
+    Ctrl-K        delete the whole current line
     Arrows, Home, End, PgUp/PgDn, Backspace, Del, Enter
 
 Selection and clipboard
@@ -89,6 +92,11 @@ Editing behaviour
 * Soft indent: with `soft-tabs = yes` (the default) the Tab key inserts
   spaces up to the next tab stop, and Backspace removes up to a tab stop's
   worth of spaces when they are all spaces.
+* Indent / dedent: select several lines and press Tab to indent them all one
+  level, or Shift-Tab to dedent them all one level; with no selection
+  Shift-Tab dedents the current line.
+* Matching brackets: the bracket at the cursor (or just before it) is
+  highlighted in blue together with its partner, across lines if needed.
 * Auto indent: Enter copies the previous line's leading whitespace, plus one
   extra level when the line opens a block with `{`, `(` or `[`.
 * Wrapping (`wrap = soft|hard|none`, default `soft`):
@@ -101,15 +109,19 @@ Editing behaviour
             text. Pick `soft` unless you want files hard-wrapped.
   - `none`  the original horizontal scrolling behaviour.
   `wrap-column = N` overrides the wrap position (0 = full text width).
+* The terminal is re-read when the window is resized, and the terminal is
+  restored to cooked mode on exit or if killed by a signal. The right side of
+  the status bar shows `filetype | line/total | col N` (columns are 1-based).
 
 Syntax highlighting
 -------------------
 
 Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
-Go, shell and JSON. Detection is by filename extension (see the `HLDB`
-array in `kilo.c`). Adding a language is a matter of adding an extension
-list, a keyword list (suffix a keyword with `|` to colour it as a "type")
-and comment delimiters to `HLDB`.
+Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby and Make (detected by filename
+extension; `Makefile` / `GNUmakefile` are matched without an extension). See
+the `HLDB` array in `kilo.c`. Adding a language is a matter of adding an
+extension list, a keyword list (suffix a keyword with `|` to colour it as a
+"type") and comment delimiters to `HLDB`.
 
 Configuration
 -------------
