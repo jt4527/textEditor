@@ -1,0 +1,41 @@
+# Sample kilo configuration.
+# Copy to ~/.kilorc (global) or ./.kilorc (per-directory; wins over global).
+# Format: key = value, one per line. '#' starts a comment.
+# Booleans: yes/no, true/false, on/off, 1/0.
+
+# Width of a tab stop, in columns (1-64). Default: 8
+tab-stop = 8
+
+# How many Ctrl-Q presses it takes to quit with unsaved changes. Default: 3
+quit-times = 3
+
+# yes: the Tab key inserts spaces up to the next tab stop and Backspace
+# removes a tab stop's worth of spaces. no: Tab inserts a real tab.
+# Default: yes
+soft-tabs = yes
+
+# yes: Enter copies the previous line's indentation (and indents one extra
+# level after '{', '(' or '['). Default: yes
+auto-indent = yes
+
+# Show a line-number gutter on the left. Default: yes
+line-numbers = yes
+
+# Line wrapping:
+#   soft  long lines display across several screen lines (file unchanged)
+#   hard  insert a newline at a word boundary when typing past the column
+#   none  horizontal scrolling, like the original kilo
+# Default: soft
+wrap = soft
+
+# Wrap at this column instead of the full text width (0 = text width).
+# Applies to both soft and hard wrapping. Default: 0
+wrap-column = 0
+
+# vim-style modal editing: start in normal mode, i/Esc switch modes.
+# Default: no
+modal = no
+
+# Copy with Ctrl-C also asks the terminal to sync the system clipboard
+# via OSC-52 (kitty, alacritty, wezterm, ... understand it). Default: yes
+system-clipboard = yes

@@ -1,0 +1,149 @@
+kilo -- an extended text editor
+===============================
+
+This started as the editor from the "Build Your Own Text Editor" tutorial
+(snaptoken), finished as in the guide, then extended with most of the
+features the author suggested at the end of the guide. The original,
+unmodified tutorial source is kept as `kilo.c.orig` for diffing.
+
+Build and run
+-------------
+
+    make
+    ./kilo                # empty buffer
+    ./kilo file.c         # open a file (created on first save if missing)
+
+Requires a C99 compiler and a Unix-like terminal. No libraries beyond libc.
+
+Install
+-------
+
+    sudo make install              # copies the binary to /usr/local/bin
+    make install PREFIX=~/.local   # user-local install, no root needed
+    sudo make uninstall            # remove it again
+    make clean                     # delete the built binary
+
+`PREFIX` sets the base directory (default `/usr/local`); `DESTDIR=dir`
+stages the file under an alternate root instead, for packaging.
+
+
+Keys
+----
+
+    Ctrl-S        save (prompts for a name for unnamed buffers)
+    Ctrl-Q        quit (press repeatedly when there are unsaved changes)
+    Ctrl-F        incremental search (arrows to move between matches)
+    Ctrl-Z        undo (u does the same in modal normal mode)
+    Ctrl-R        redo
+    Arrows, Home, End, PgUp/PgDn, Backspace, Del, Enter
+
+Selection and clipboard
+
+    Ctrl-Space    set the mark; plain arrows then extend the selection
+    Shift-arrows  select without the mark (plain arrows collapse this kind)
+    Ctrl-C        copy the selection (Esc clears a selection)
+    Ctrl-V        paste; typing/Enter/Backspace over a selection replaces it
+
+Copies are also offered to the system clipboard via the OSC-52 terminal
+sequence (works in kitty, alacritty, wezterm, ...; other terminals silently
+ignore it). Disable with `system-clipboard = no`.
+
+Multiple buffers
+
+    Ctrl-N        new empty buffer
+    Ctrl-O        open a file into a new buffer
+    Ctrl-W        close the current buffer (refuses when modified)
+    Alt-1..Alt-9  switch to buffer N
+
+The status bar shows `[i/N]` when more than one buffer is open. Each buffer
+keeps its own cursor, scroll position and modified flag.
+
+Undo and redo
+
+    Ctrl-Z        undo
+    Ctrl-R        redo
+    u             undo (modal normal mode only)
+
+Every change is journalled as row-level operations grouped into
+transactions: one Ctrl-Z undoes a whole run of typing, a paste, a selection
+delete, one modal command or one hard-wrap break -- not a single character.
+Each buffer has its own journal (older transactions are dropped past ~16 MB
+so memory stays bounded). The (modified) flag is undo-aware: undoing back to
+the state at the last save clears it, and redoing brings it back.
+
+Modal editing (optional, `modal = yes` in the config)
+
+    i a A I o O   enter insert mode (a: after cursor, A: end of line,
+                  I: start of line, o/O: open a line below/above)
+    Esc           back to normal mode (status bar shows the mode)
+    h j k l       left/down/up/right
+    w b           forward/backward word
+    x             delete character under the cursor
+    dd            delete the current line
+    0 $           start / end of line
+    gg G          top / bottom of the file
+    /             search (same as Ctrl-F)
+
+Editing behaviour
+
+* Soft indent: with `soft-tabs = yes` (the default) the Tab key inserts
+  spaces up to the next tab stop, and Backspace removes up to a tab stop's
+  worth of spaces when they are all spaces.
+* Auto indent: Enter copies the previous line's leading whitespace, plus one
+  extra level when the line opens a block with `{`, `(` or `[`.
+* Wrapping (`wrap = soft|hard|none`, default `soft`):
+  - `soft`  long lines flow across multiple screen lines; the file itself is
+            never modified.
+  - `hard`  as you type past the wrap column, a newline is inserted at the
+            last word boundary so words are never split (a word longer than
+            the line simply overflows). This *changes the file* - it is
+            undoable with Ctrl-Z, but there is no way to un-wrap existing
+            text. Pick `soft` unless you want files hard-wrapped.
+  - `none`  the original horizontal scrolling behaviour.
+  `wrap-column = N` overrides the wrap position (0 = full text width).
+
+Syntax highlighting
+-------------------
+
+Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
+Go, shell and JSON. Detection is by filename extension (see the `HLDB`
+array in `kilo.c`). Adding a language is a matter of adding an extension
+list, a keyword list (suffix a keyword with `|` to colour it as a "type")
+and comment delimiters to `HLDB`.
+
+Configuration
+-------------
+
+Options are read from `~/.kilorc` first, then `./.kilorc` (the local file
+overrides the global one). Format: `key = value` (or `key value`), one per
+line; `#` starts a comment. Booleans accept yes/no/true/false/on/off/1/0.
+See `kilorc.example` for a documented sample. Recognised keys:
+
+    tab-stop N          width of a tab stop (default 8)
+    quit-times N        Ctrl-Q presses required to quit a modified buffer (3)
+    soft-tabs yes|no    Tab inserts spaces (default yes)
+    auto-indent yes|no  Enter copies indentation (default yes)
+    line-numbers yes|no gutter with line numbers (default yes)
+    wrap soft|hard|none line wrapping mode (default soft)
+    wrap-column N       wrap position override (default 0 = text width)
+    modal yes|no        vim-style modal editing (default no)
+    system-clipboard yes|no  OSC-52 clipboard sync on copy (default yes)
+
+Known limitations
+-----------------
+
+* Undo history is kept in memory per buffer and older transactions are
+  dropped past ~16 MB; like most editors it is not persistent across
+  sessions.
+* Strings are highlighted per line, so multi-line strings and languages
+  where `'` is not a string delimiter (e.g. Rust lifetimes) colour oddly.
+* The ncurses rewrite suggested by the guide was deliberately not done: the
+  hand-written terminal layer is the heart of the tutorial, and the display
+  features above build directly on it.
+
+License
+-------
+
+MIT; see `LICENSE`. The editor started from the snaptoken "Build Your Own
+Text Editor" guide (which is itself based on antirez's `kilo`), and the
+extensions above are original work.

@@ -1,0 +1,7 @@
+# Compiled binary
+/kilo
+
+# Editor / OS cruft
+*~
+*.swp
+.*.swp
