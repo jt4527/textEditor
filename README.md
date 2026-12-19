@@ -61,6 +61,7 @@ the file that defines it; everything else is `static` to its file.
     buffers.c    multiple buffers
     help.c       the F1 help screen
     picker.c     the Ctrl-O file picker
+    grep.c       search in all files
     recent.c     the recent-files list
     theme.c      colour themes and colour values from .kilorc
     syntax.c     syntax highlighting
@@ -90,6 +91,7 @@ Keys
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
     Ctrl-F        incremental search -- regex-aware (arrows move between matches)
     Ctrl-\ / Alt-R  find and replace (see below)
+    Alt-Shift-F   search in all files (or press Ctrl-F twice; see below)
     Ctrl-G        go to a specific line number
     Ctrl-Z        undo (u does the same in modal normal mode)
     Ctrl-R        redo
@@ -193,6 +195,26 @@ The pattern is a POSIX extended regex (or plain text if it is not a valid
 regex). In the replacement, `\1` .. `\9` insert the regex's groups, `\0`
 the whole match and `\\` a backslash. An empty replacement deletes the
 matches. A whole replace run is undone with one Ctrl-Z.
+
+Search in files
+
+Alt-Shift-F -- or Ctrl-F, then Ctrl-F again to take what you typed with
+you -- searches every file under the current folder, like grep, and shows
+the matching lines grouped by file. Results update as you type (once you
+pause). The pattern is a POSIX extended regex, or plain text if it isn't a
+valid one; it ignores case unless it contains a capital letter.
+
+    Enter         open the file at the match
+    Up / Down     choose (also PgUp / PgDn, mouse wheel); click opens
+    Esc           back to the editor
+
+The search and your place in the results are kept, so after opening one,
+Alt-Shift-F brings the list back (searched again, so it is up to date)
+ready to go on to the next. Files that are open in kilo are searched as
+they are in the editor, unsaved changes included. Hidden files and folders
+(such as `.git`), the folders `node_modules`, `build`, `target`, `dist`,
+`vendor`, `venv` and `__pycache__`, binary files and files over 4 MB are
+skipped; the search stops after 2000 matches.
 
 Undo and redo
 
@@ -312,9 +334,11 @@ Kotlin, Swift, PHP, SQL, YAML, TOML, Dockerfile, Perl, R, Zig, Haskell,
 Scala, Dart and Elixir. They are recognised by the end of the file name
 (`.c`, `.py`, ...), by names like `Makefile` and `Dockerfile`, or for
 scripts without an extension by a first line such as `#!/bin/sh` or
-`#!/usr/bin/env python3`. SQL keywords match in any case. See the `HLDB` array in `src/filetypes.c`. Adding a language is a matter of
-adding an extension list, a keyword list (suffix a keyword with `|` to colour
-it as a "type") and comment delimiters to `HLDB`.
+`#!/usr/bin/env python3`. SQL keywords match in any case.
+
+The languages are the `HLDB` array in `src/filetypes.c`. Adding one is a
+matter of adding an extension list, a keyword list (suffix a keyword with
+`|` to colour it as a "type") and comment delimiters to `HLDB`.
 
 Colour themes
 

@@ -150,10 +150,22 @@ void editorFind(void) {
     int saved_rowoff = CB->rowoff;
     int saved_segoff = CB->segoff;
 
-    char *query = editorPrompt("Search: %s (Use ESC/Arrows/Enter)",
+    E.prompt_alt_key = CTRL_KEY('f');
+    E.prompt_switched = 0;
+    char *query = editorPrompt("Search: %s (Arrows/Enter/Esc; Ctrl-F again: all files)",
                                editorFindCallback);
 
-    if (query) {
+    if (query && E.prompt_switched) {
+        /* Ctrl-F pressed again: search every file for the same text */
+        E.prompt_switched = 0;
+        CB->cx = saved_cx;
+        CB->cy = saved_cy;
+        CB->coloff = saved_coloff;
+        CB->rowoff = saved_rowoff;
+        CB->segoff = saved_segoff;
+        editorSearchFiles(query);
+        free(query);
+    } else if (query) {
         free(query);
     } else {
         CB->cx = saved_cx;

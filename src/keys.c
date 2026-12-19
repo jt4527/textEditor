@@ -270,6 +270,8 @@ void editorProcessKeypress(void) {
                 int k = c - META_BASE;
                 if (k == 'r' || k == 'R') {
                     editorReplace();
+                } else if (k == 'F') {
+                    editorSearchFiles(NULL); /* Alt-Shift-F */
                 } else if (k == '/') {
                     editorToggleComment(); /* Alt-/ too, for odd terminals */
                 } else if (k == 127 && !normal_mode) {

@@ -54,6 +54,16 @@ char *editorPromptEx(char *prompt, void (*callback)(char *, int), int allow_empt
         int c = editorReadKey();
         if (c == MOUSE_EVENT) continue;
 
+        if (E.prompt_alt_key && c == E.prompt_alt_key) {
+            /* hand the text over to something else (Ctrl-F twice) */
+            E.prompt_alt_key = 0;
+            E.prompt_switched = 1;
+            editorSetStatusMessage("");
+            if (callback) callback(buf, '\x1b');
+            E.in_prompt = 0;
+            return buf;
+        }
+
         if (c == PASTE_START) {
             /* paste the first line of the pasted text into the prompt */
             int plen;
@@ -79,12 +89,14 @@ char *editorPromptEx(char *prompt, void (*callback)(char *, int), int allow_empt
             if (callback) callback(buf, c);
             free(buf);
             E.in_prompt = 0;
+            E.prompt_alt_key = 0;
             return NULL;
         } else if (c == '\r') {
             if (buflen != 0 || allow_empty) {
                 editorSetStatusMessage("");
                 if (callback) callback(buf, c);
                 E.in_prompt = 0;
+                E.prompt_alt_key = 0;
                 return buf;
             }
         } else if (c >= 32 && c < 256 && c != 127) {

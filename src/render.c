@@ -495,6 +495,10 @@ void editorRefreshScreen(void) {
         editorDrawPicker();
         return;
     }
+    if (E.grep_open) {
+        editorDrawGrep();
+        return;
+    }
     editorPrepareLayout();
     editorScroll();
     editorUpdateMatchingBrackets();

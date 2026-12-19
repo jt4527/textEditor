@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.4.0"
+#define KILO_VERSION "0.5.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -230,6 +230,9 @@ struct editorConfig {
     int help_open;                /* the F1 help screen is showing */
     int help_off;                 /* its scroll position */
     int picker_open;              /* the Ctrl-O file picker is showing */
+    int grep_open;                /* the search-in-files screen is showing */
+    int prompt_alt_key;           /* a key that ends a prompt early ... */
+    int prompt_switched;          /* ... and whether it was pressed */
     int recent_files;             /* remember recently opened files */
 };
 
@@ -402,6 +405,10 @@ int editorRecentFiles(char ***list);
 /* picker.c -- The Ctrl-O file picker: recent files, folders, filtering */
 void editorDrawPicker(void);
 char *editorPickFile(const char *start_text);
+
+/* grep.c -- Search in all files under the current folder */
+void editorDrawGrep(void);
+void editorSearchFiles(const char *start);
 
 /* help.c -- The F1 help screen: every key on one scrollable page */
 void editorDrawHelp(void);

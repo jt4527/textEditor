@@ -729,6 +729,93 @@ def recent_files_can_be_turned_off_and_skip_missing_files(d):
     assert not os.path.exists(state)
 
 
+# ------------------------------------------------------- search in files ---
+
+ALT_SHIFT_F = "\x1bF"
+
+
+def make_project(d):
+    os.makedirs(os.path.join(d, "src"))
+    os.makedirs(os.path.join(d, "node_modules", "x"))
+    os.makedirs(os.path.join(d, ".git"))
+    write(d, "main.c", "int main(void) {\n    return helper(1);\n}\n")
+    write(d, "src/util.c", "// helper functions\nint helper(int x) {\n"
+                           "\treturn x + 1;  /* Helper */\n}\n")
+    write(d, "node_modules/x/a.js", "helper\n")
+    write(d, ".git/config", "helper\n")
+    write(d, "blob.bin", b"bin\0helper\n")
+
+
+def grep_selected(k):
+    for y in range(2, k.rows - 1):
+        if k.screen.buffer[y][2].reverse:
+            return k.lines()[y].strip()
+    return None
+
+
+@test
+def search_in_files_lists_matches_by_file(d):
+    make_project(d)
+    with Kilo(["main.c"], cwd=d, cols=70, rows=14) as k:
+        k.send(ALT_SHIFT_F)
+        k.send("helper")
+        k.pump(0.4)
+        lines = [l.strip() for l in k.lines()]
+        assert "4 matches in 2 files" in lines[0], lines[0]
+        assert lines[2:8] == ["main.c", "2  return helper(1);", "src/util.c",
+                              "1  // helper functions", "2  int helper(int x) {",
+                              "3  return x + 1;  /* Helper */"], lines
+        assert grep_selected(k) == "2  return helper(1);"
+        k.send("zzz")
+        k.pump(0.4)
+        assert "(no matches)" in k.screen_text()
+
+
+@test
+def search_in_files_opens_results_and_keeps_its_place(d):
+    make_project(d)
+    with Kilo(["main.c"], cwd=d, cols=70, rows=14) as k:
+        k.send(ALT_SHIFT_F)
+        k.send("helper")
+        k.pump(0.4)
+        k.keys(k.DOWN, k.DOWN)
+        k.send(k.ENTER)
+        assert k.lines()[-2].startswith("[2/2] src/util.c"), k.lines()[-2]
+        assert k.lines()[-2].endswith("2/4 | col 5"), k.lines()[-2]
+        k.send(ALT_SHIFT_F)                         # back to the same place
+        k.pump(0.3)
+        assert grep_selected(k) == "2  int helper(int x) {", grep_selected(k)
+        k.send(k.DOWN)
+        k.send(k.ENTER)
+        assert k.lines()[-2].endswith("3/4 | col 27"), k.lines()[-2]   # at "Helper"
+
+
+@test
+def search_in_files_from_ctrl_f_and_smart_case(d):
+    make_project(d)
+    with Kilo(["main.c"], cwd=d, cols=70, rows=14) as k:
+        k.send(k.CTRL("f"))
+        k.send("Helper")
+        k.send(k.CTRL("f"))                         # Ctrl-F again: all files
+        k.pump(0.4)
+        assert k.lines()[1].strip() == "> Helper", k.lines()[1]
+        assert "1 match in 1 file" in k.lines()[0], k.lines()[0]   # capitals: exact case
+        k.send(k.ESC)
+        assert k.lines()[0] == "1 int main(void) {"   # cursor left where it was
+
+
+@test
+def search_in_files_sees_unsaved_changes(d):
+    make_project(d)
+    with Kilo(["main.c"], cwd=d, cols=70, rows=14) as k:
+        k.send("zebra ")
+        k.send(ALT_SHIFT_F)
+        k.send("zebra")
+        k.pump(0.4)
+        assert "1 match in 1 file" in k.lines()[0], k.lines()[0]
+        assert k.lines()[3].strip().startswith("1  zebra int main"), k.lines()[3]
+
+
 # ---------------------------------------------------------- robustness ---
 
 @test
@@ -745,7 +832,7 @@ def random_keys_do_not_crash(d):
             "\x1b[<65;5;3M", "\x1b[<64;5;3M", "\x1b[<32;9;4M",
             CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
             CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""',
-            CTRL_O, "\x15", "\x17"]
+            CTRL_O, "\x15", "\x17", ALT_SHIFT_F]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005)

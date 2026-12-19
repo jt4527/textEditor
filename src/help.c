@@ -42,6 +42,8 @@ static const char *help_text[] = {
     "",
     "SEARCHING",
     "  Ctrl-F            search (regex); arrows go to the next / previous match",
+    "  Alt-Shift-F       search all files under this folder (or Ctrl-F twice);",
+    "                    Enter opens a result, Alt-Shift-F again comes back",
     "  Ctrl-\\ or Alt-R   find and replace: y / n / a(ll) / q for each match;",
     "                    \\1..\\9 in the replacement insert regex groups",
     "",
