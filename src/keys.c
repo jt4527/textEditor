@@ -77,7 +77,7 @@ void editorProcessKeypress(void) {
             break;
 
         case CTRL_KEY('o'): {
-            char *f = editorPrompt("Open: %s (ESC to cancel)", NULL);
+            char *f = editorPickFile(NULL);
             if (f) {
                 editorAddBuffer(f);
                 free(f);

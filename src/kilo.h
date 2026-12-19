@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.3.0"
+#define KILO_VERSION "0.4.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -228,6 +228,8 @@ struct editorConfig {
     int scroll_center;            /* next scroll: centre the cursor if off screen */
     int help_open;                /* the F1 help screen is showing */
     int help_off;                 /* its scroll position */
+    int picker_open;              /* the Ctrl-O file picker is showing */
+    int recent_files;             /* remember recently opened files */
 };
 
 extern struct editorConfig E;
@@ -391,6 +393,14 @@ int editorSetTheme(const char *name);
 int editorSetStyleOverride(const char *style, const char *value);
 void editorApplyTheme(void);
 int editorStyleSeq(int style, int reverse, char *buf, int size);
+
+/* recent.c -- The list of recently opened files, kept between sessions */
+void editorRecentAdd(const char *filename);
+int editorRecentFiles(char ***list);
+
+/* picker.c -- The Ctrl-O file picker: recent files, folders, filtering */
+void editorDrawPicker(void);
+char *editorPickFile(const char *start_text);
 
 /* help.c -- The F1 help screen: every key on one scrollable page */
 void editorDrawHelp(void);

@@ -561,6 +561,130 @@ def trim_trailing_whitespace_on_save(d):
         assert "(modified)" in k.lines()[-2]
 
 
+# ------------------------------------------------------------ file picker ---
+
+CTRL_O = "\x0f"
+
+
+def make_tree(d):
+    os.makedirs(os.path.join(d, "src"))
+    for name in ["main.c", "notes.md", ".hidden", "src/keys.c", "src/kilo.h"]:
+        write(d, name, name + "\n")
+
+
+def selected_label(k):
+    for y in range(2, k.rows - 1):
+        if k.screen.buffer[y][4].reverse:
+            return k.lines()[y].strip()
+    return None
+
+
+@test
+def picker_lists_recent_files_then_the_folder(d):
+    make_tree(d)
+    with Kilo(["notes.md"], cwd=d) as k:     # opening it makes it recent
+        pass
+    with Kilo(["main.c"], cwd=d) as k:
+        k.send(CTRL_O)
+        lines = [l.strip() for l in k.lines()]
+        assert lines[0] == "Open a file", lines[0]
+        assert lines[2:5] == ["Recent files", "main.c", "notes.md"], lines
+        # the folder (the tests' home folder, hence "~/"), without the two
+        # recent files again, and without hidden files
+        assert lines[5:9] == ["~/", "../", "src/", ""], lines
+        assert ".hidden" not in lines, lines
+        assert selected_label(k) == "main.c"
+        k.send(".")                                  # a dot shows hidden files
+        assert ".hidden" in [l.strip() for l in k.lines()]
+        k.send(k.ESC)
+        assert k.lines()[0] == "1 main.c", k.lines()[0]   # cancelled
+
+
+@test
+def picker_filters_and_moves_into_folders(d):
+    make_tree(d)
+    with Kilo([], cwd=d) as k:
+        k.send(CTRL_O)
+        k.send("sr")
+        assert selected_label(k) == "src/"
+        k.send(k.TAB)                                # complete the folder
+        assert k.lines()[1].strip() == "> src/", k.lines()[1]
+        k.send("kh")                                 # letters in order
+        assert selected_label(k) == "kilo.h", selected_label(k)
+        k.send(k.ENTER)
+        assert k.lines()[0] == "1 src/kilo.h", k.lines()[0]
+        assert not k.lines()[-2].startswith("[")     # reused the empty buffer
+        k.send(CTRL_O)
+        k.send("src/")
+        k.send(k.UP)                                 # onto "../"
+        assert selected_label(k) == "../"
+        k.send(k.ENTER)
+        assert k.lines()[1].strip() == "> src/../", k.lines()[1]
+        k.send("main" + k.ENTER)
+        assert k.lines()[0] == "1 main.c", k.lines()[0]
+        assert k.lines()[-2].startswith("[2/2]"), k.lines()[-2]
+
+
+@test
+def picker_creates_new_files(d):
+    make_tree(d)
+    with Kilo(["notes.md"], cwd=d) as k:
+        k.send(CTRL_O)
+        k.send("fresh.txt")
+        assert selected_label(k) == "+ new file: fresh.txt"
+        k.send(k.ENTER)
+        k.send("hello")
+        k.send(k.CTRL("s"))
+        k.send(CTRL_O)
+        k.send("main")                               # main.c matches...
+        assert selected_label(k) == "main.c"
+        k.send(k.UP)                                 # ...but Up picks "new"
+        assert selected_label(k) == "+ new file: main"
+        k.send(k.ENTER)
+        assert "main - 0 lines" in k.lines()[-2], k.lines()[-2]
+    assert read(d, "fresh.txt") == "hello\n"
+
+
+@test
+def picker_mouse_click_opens(d):
+    make_tree(d)
+    with Kilo([], cwd=d) as k:
+        k.send(CTRL_O)
+        y = [l.strip() for l in k.lines()].index("notes.md")
+        k.send("\x1b[<0;6;%dM\x1b[<0;6;%dm" % (y + 1, y + 1))
+        assert k.lines()[0] == "1 notes.md", k.lines()[0]
+
+
+@test
+def folder_argument_opens_the_picker_there(d):
+    make_tree(d)
+    with Kilo(["src"], cwd=d) as k:
+        assert k.lines()[1].strip() == "> src/", k.lines()[1]
+        assert selected_label(k) == "keys.c"
+        k.send(k.ENTER)
+        assert k.lines()[0] == "1 src/keys.c", k.lines()[0]
+
+
+@test
+def recent_files_can_be_turned_off_and_skip_missing_files(d):
+    make_tree(d)
+    write(d, "gone.txt", "x\n")
+    with Kilo(["gone.txt"], cwd=d) as k:
+        pass
+    os.unlink(os.path.join(d, "gone.txt"))
+    with Kilo(["main.c"], cwd=d) as k:
+        k.send(CTRL_O)
+        assert "gone.txt" not in k.screen_text()
+    state = os.path.join(d, ".local", "state", "kilo", "recent-files")
+    assert "gone.txt" in read(d, state)              # kept, in case it returns
+    shutil.rmtree(os.path.join(d, ".local"))
+    write(d, ".kilorc", "recent-files = no\n")
+    with Kilo(["main.c"], cwd=d) as k:
+        k.send(CTRL_O)
+        assert "Recent files" not in k.screen_text()
+    assert not os.path.exists(state)
+
+
 # ---------------------------------------------------------- robustness ---
 
 @test
@@ -576,7 +700,8 @@ def random_keys_do_not_crash(d):
             "\x1b[200~x\r\n\ty日\x1b[201~", "\x1b[<0;5;3M", "\x1b[<0;5;3m",
             "\x1b[<65;5;3M", "\x1b[<64;5;3M", "\x1b[<32;9;4M",
             CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
-            CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""']
+            CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""',
+            CTRL_O, "\x15", "\x17"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005)

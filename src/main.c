@@ -27,9 +27,16 @@ int main(int argc, char *argv[]) {
     E.active = 0;
     memset(E.buf, 0, sizeof(struct editorBuffer));
 
+    /* files open one per buffer (the first in the initial empty one); a
+       folder opens the file picker there once the screen is up */
+    const char *folder = NULL;
     for (int i = 1; i < argc; i++) {
-        if (i > 1) editorAddBuffer(argv[i]);
-        else editorOpen(argv[i]);
+        struct stat st;
+        if (stat(argv[i], &st) == 0 && S_ISDIR(st.st_mode)) {
+            if (!folder) folder = argv[i];
+            continue;
+        }
+        editorAddBuffer(argv[i]);
     }
     E.active = 0;
 
@@ -41,6 +48,18 @@ int main(int argc, char *argv[]) {
     } else {
         editorSetStatusMessage(
             "HELP: F1 = all keys | Ctrl-S = save | Ctrl-Q = quit | Ctrl-F = find");
+    }
+
+    if (folder) {
+        char start[PATH_MAX];
+        size_t len = strlen(folder);
+        snprintf(start, sizeof(start), "%s%s", folder,
+                 (len && folder[len - 1] == '/') ? "" : "/");
+        char *f = editorPickFile(start);
+        if (f) {
+            editorAddBuffer(f);
+            free(f);
+        }
     }
 
     while (1) {

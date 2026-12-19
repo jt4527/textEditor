@@ -491,6 +491,10 @@ void editorRefreshScreen(void) {
         editorDrawHelp();
         return;
     }
+    if (E.picker_open) {
+        editorDrawPicker();
+        return;
+    }
     editorPrepareLayout();
     editorScroll();
     editorUpdateMatchingBrackets();

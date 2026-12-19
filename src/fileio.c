@@ -191,6 +191,7 @@ void editorOpen(char *filename) {
     CB->undo_seq = 0;
     CB->save_seq = 0;
     editorLoadHistory(filename);
+    editorRecentAdd(filename);
     editorCheckSwap();
 }
 
@@ -225,6 +226,7 @@ void editorSave(void) {
         editorRecordDiskState(CB);
         editorSaveHistory();
         editorSwapRemove(CB);
+        editorRecentAdd(CB->filename);
         if (trimmed)
             editorSetStatusMessage("%d bytes written to disk (trimmed %d line%s)",
                                    len, trimmed, trimmed == 1 ? "" : "s");

@@ -50,6 +50,9 @@ auto-pairs = yes
 # selection instead. Default: yes
 mouse = yes
 
+# Remember recently opened files, listed first by Ctrl-O. Default: yes
+recent-files = yes
+
 # Show tabs as an arrow and trailing spaces as dots. Default: no
 show-whitespace = no
 

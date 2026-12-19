@@ -17,6 +17,7 @@ void editorSetDefaults(void) {
     E.auto_pairs = 1;
     E.mouse = 1;
     E.trim_ws = 0;
+    E.recent_files = 1;
     E.show_ws = 0;
 
     E.mode = MODE_NORMAL;
@@ -112,6 +113,9 @@ static void editorConfigApply(char *line) {
     } else if (!strcmp(key, "show-whitespace")) {
         b = editorConfigBool(val);
         if (b != -1) E.show_ws = b;
+    } else if (!strcmp(key, "recent-files")) {
+        b = editorConfigBool(val);
+        if (b != -1) E.recent_files = b;
     } else if (!strcmp(key, "theme")) {
         if (editorSetTheme(val) != 0)
             editorSetStatusMessage(".kilorc: unknown theme \"%s\" "

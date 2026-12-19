@@ -15,6 +15,7 @@ Build and run
     ./kilo                # empty buffer
     ./kilo file.c         # open a file (created on first save if missing)
     ./kilo a.c b.c c.h    # open several files, one buffer each
+    ./kilo src            # choose a file from a folder (the file picker)
 
 Requires a C11 compiler (any GCC or Clang from the last decade) and a Unix-like terminal. No libraries beyond libc.
 
@@ -59,6 +60,8 @@ the file that defines it; everything else is `static` to its file.
     recovery.c   recovery files for unsaved changes
     buffers.c    multiple buffers
     help.c       the F1 help screen
+    picker.c     the Ctrl-O file picker
+    recent.c     the recent-files list
     theme.c      colour themes and colour values from .kilorc
     syntax.c     syntax highlighting
     filetypes.c  the language table
@@ -143,13 +146,39 @@ dragging. Set `mouse = no` to turn it off.
 Multiple buffers
 
     Ctrl-N        new empty buffer
-    Ctrl-O        open a file into a new buffer (switches to it if it is
-                  already open)
+    Ctrl-O        open a file with the file picker (below); a file that is
+                  already open is switched to, and an empty unnamed buffer
+                  is reused
     Ctrl-W        close the current buffer (refuses when modified)
     Alt-1..Alt-9  switch to buffer N
 
 The status bar shows `[i/N]` when more than one buffer is open. Each buffer
 keeps its own cursor, scroll position and modified flag.
+
+Opening files: the file picker
+
+Ctrl-O (or `./kilo some-folder`) shows a full-screen list: your recent
+files first, then the current folder's sub-folders and files. Type to
+filter -- the letters only have to appear in order, so `kh` finds
+`kilo.h` -- and use the arrows to choose:
+
+    Enter         open the file, or go into the folder
+    Tab           complete the chosen name into the input line
+    Up / Down     choose (also PgUp / PgDn, mouse wheel); click opens
+    Backspace     delete a character; Ctrl-W deletes back to the last /
+    Ctrl-U        clear the input
+    Esc           cancel
+
+Typing a `/` moves into a folder: `src/k` lists `src/` filtered by `k`,
+`../` goes up a level and `~/` starts at your home folder. Hidden files
+appear once the filter starts with a dot. If no file has exactly the name
+you typed, a `+ new file:` entry opens a new file by that name; when other
+files also match, it is first in the list, one Up away.
+
+Recent files are the last 50 files opened or saved, stored in
+`~/.local/state/kilo/recent-files` (or `$XDG_STATE_HOME/kilo/`). Files that
+have gone are hidden but kept in the list, in case they are on a drive that
+comes back. Set `recent-files = no` to stop recording them.
 
 Find and replace
 
@@ -327,6 +356,7 @@ See `kilorc.example` for a documented sample. Recognised keys:
     system-clipboard yes|no  OSC-52 clipboard sync on copy (default yes)
     auto-pairs yes|no   auto-close () [] {} and "" (default yes)
     mouse yes|no        click, drag-select and wheel-scroll (default yes)
+    recent-files yes|no remember recently opened files for Ctrl-O (default yes)
     theme NAME          default, night, paper or mono (see Colour themes)
     color-PART STYLE    change one colour of the theme (see Colour themes)
     show-whitespace yes|no   show tabs as → and trailing spaces as · (no)

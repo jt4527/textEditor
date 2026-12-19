@@ -36,6 +36,8 @@ class Kilo:
         self.cwd = cwd
         self.env = dict(os.environ, TERM="xterm-256color", LANG="C.UTF-8",
                         LC_ALL="C.UTF-8", HOME=cwd or os.environ.get("HOME", "/tmp"))
+        # keep the recent-files list inside the test's folder
+        self.env.pop("XDG_STATE_HOME", None)
         if env:
             self.env.update(env)
         self.raw = b""

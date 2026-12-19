@@ -19,6 +19,13 @@ void editorAddBuffer(char *filename) {
                 return;
             }
         }
+        /* the current buffer is empty and unnamed (e.g. kilo was started
+           without a file): use it rather than leaving it lying around */
+        if (CB->filename == NULL && CB->numrows == 0 && !editorBufferDirty(CB) &&
+            CB->undo.count == 0) {
+            editorOpen(filename);
+            return;
+        }
     }
     E.buf = realloc(E.buf, sizeof(struct editorBuffer) * (E.numbuffers + 1));
     E.numbuffers++;
