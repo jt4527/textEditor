@@ -16,7 +16,7 @@ Build and run
     ./kilo file.c         # open a file (created on first save if missing)
     ./kilo a.c b.c c.h    # open several files, one buffer each
 
-Requires a C99 compiler and a Unix-like terminal. No libraries beyond libc.
+Requires a C11 compiler (any GCC or Clang from the last decade) and a Unix-like terminal. No libraries beyond libc.
 
 Tests
 -----

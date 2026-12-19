@@ -190,7 +190,7 @@ static int replaceNextMatch(regex_t *re, const char *lit, const char *text,
         } else {
             int ll = strlen(lit);
             if (ll == 0) return 0;
-            char *m = strstr(text + from, lit);
+            const char *m = strstr(text + from, lit);
             if (!m) return 0;
             pm[0].rm_so = m - text;
             pm[0].rm_eo = pm[0].rm_so + ll;

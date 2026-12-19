@@ -1,7 +1,7 @@
 PREFIX ?= /usr/local
 BINDIR = $(PREFIX)/bin
 CFLAGS ?= -O2
-WARN = -Wall -Wextra -pedantic -std=c99
+WARN = -Wall -Wextra -pedantic -std=c11
 
 SRC = $(wildcard src/*.c)
 OBJ = $(SRC:src/%.c=build/%.o)
