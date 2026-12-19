@@ -12,8 +12,21 @@ Build and run
     make
     ./kilo                # empty buffer
     ./kilo file.c         # open a file (created on first save if missing)
+    ./kilo a.c b.c c.h    # open several files, one buffer each
 
 Requires a C99 compiler and a Unix-like terminal. No libraries beyond libc.
+
+Tests
+-----
+
+    make test          # end-to-end tests in a pseudo-terminal
+    make test-debug    # the same against an AddressSanitizer/UBSan build
+    make debug         # just build ./kilo-debug
+
+The tests (`tests/test_kilo.py`) start kilo in a pseudo-terminal, press
+keys, and check both what is drawn on screen and the files written to disk.
+They need Python 3 and `pyte` (`pip install pyte`). Run one group with e.g.
+`python3 tests/test_kilo.py paste`.
 
 Install
 -------
@@ -33,6 +46,7 @@ Keys
     Ctrl-S        save (prompts for a name for unnamed buffers)
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
     Ctrl-F        incremental search -- regex-aware (arrows move between matches)
+    Ctrl-\ / Alt-R  find and replace (see below)
     Ctrl-G        go to a specific line number
     Ctrl-Z        undo (u does the same in modal normal mode)
     Ctrl-R        redo
@@ -46,21 +60,53 @@ Selection and clipboard
     Ctrl-Space    set the mark; plain arrows then extend the selection
     Shift-arrows  select without the mark (plain arrows collapse this kind)
     Ctrl-C        copy the selection (Esc clears a selection)
+    Ctrl-X        cut the selection
     Ctrl-V        paste; typing/Enter/Backspace over a selection replaces it
+
+Pasting with the terminal's own paste (e.g. Ctrl-Shift-V or Cmd-V) also
+works: kilo turns on "bracketed paste", so pasted text is inserted exactly
+as it is -- no auto-indent or auto-pairs mangling it -- and one Ctrl-Z
+removes the whole paste.
 
 Copies are also offered to the system clipboard via the OSC-52 terminal
 sequence (works in kitty, alacritty, wezterm, ...; other terminals silently
 ignore it). Disable with `system-clipboard = no`.
 
+Mouse (`mouse = yes`, the default)
+
+    click         move the cursor
+    drag          select text
+    Shift-click   extend the selection
+    wheel         scroll
+
+While mouse support is on the terminal sends clicks to kilo, so to use the
+terminal's own text selection hold Shift (Option on macOS terminals) while
+dragging. Set `mouse = no` to turn it off.
+
 Multiple buffers
 
     Ctrl-N        new empty buffer
-    Ctrl-O        open a file into a new buffer
+    Ctrl-O        open a file into a new buffer (switches to it if it is
+                  already open)
     Ctrl-W        close the current buffer (refuses when modified)
     Alt-1..Alt-9  switch to buffer N
 
 The status bar shows `[i/N]` when more than one buffer is open. Each buffer
 keeps its own cursor, scroll position and modified flag.
+
+Find and replace
+
+`Ctrl-\` (or Alt-R) asks for a pattern and a replacement, then goes through
+the matches from the cursor to the end of the file and round from the top,
+showing each one selected:
+
+    y   replace this one        n   skip it
+    a   replace all the rest    q / Esc   stop
+
+The pattern is a POSIX extended regex (or plain text if it is not a valid
+regex). In the replacement, `\1` .. `\9` insert the regex's groups, `\0`
+the whole match and `\\` a backslash. An empty replacement deletes the
+matches. A whole replace run is undone with one Ctrl-Z.
 
 Undo and redo
 
@@ -92,6 +138,36 @@ Modal editing (optional, `modal = yes` in the config)
     0 $           start / end of line
     gg G          top / bottom of the file
     /             search (same as Ctrl-F)
+
+Saving and recovery
+
+* Saving is crash-safe: kilo writes a temporary file next to yours, flushes
+  it to disk, then renames it into place, so a crash, a full disk or a
+  power cut can never leave a half-written file. The file's permissions are
+  kept, and a symlink is followed (the file it points to is updated).
+* Files are written back the way they were read: Windows (CRLF) line
+  endings are kept (the status bar shows `crlf`), and so is a missing
+  newline at the end of the file.
+* If another program changed the file since kilo opened or last saved it,
+  Ctrl-S asks before overwriting.
+* While a file has unsaved changes, kilo copies them every few seconds to a
+  hidden `.`<name>`.kilo-swap` file next to it, and also when it is killed
+  or its terminal window is closed. Saving, or quitting on purpose with
+  Ctrl-Q, removes it. If kilo finds one when opening a file, it offers to
+  (r)estore the changes, (d)iscard them or (i)gnore them for now. A restore
+  is one undo step, so Ctrl-Z shows the version on disk. Unnamed buffers
+  are saved as `kilo-recovered-<pid>-<n>.txt` in the current directory if
+  kilo is killed.
+
+Unicode
+
+Text is handled as UTF-8: the cursor, Backspace and Delete move over whole
+characters; wide characters (Chinese, Japanese, Korean, most emoji) take
+two columns, and soft wrapping never splits one. Bytes that are not valid
+UTF-8 are kept as they are and shown as an inverse `?`; control characters
+show as an inverse letter (`^A` as `A`). For correct widths the terminal's
+locale should be a UTF-8 one (`LANG=en_GB.UTF-8` or similar), which is the
+default on most systems.
 
 Editing behaviour
 
@@ -126,9 +202,10 @@ Editing behaviour
             text. Pick `soft` unless you want files hard-wrapped.
   - `none`  the original horizontal scrolling behaviour.
   `wrap-column = N` overrides the wrap position (0 = full text width).
-* The terminal is re-read when the window is resized, and the terminal is
-  restored to cooked mode on exit or if killed by a signal. The right side of
-  the status bar shows `filetype | line/total | col N` (columns are 1-based).
+* The screen is redrawn as soon as the window is resized. kilo uses the
+  terminal's alternate screen, so after quitting, what was on the terminal
+  before is back. The right side of the status bar shows
+  `filetype | line/total | col N` (columns are 1-based screen columns).
 
 Syntax highlighting
 -------------------
@@ -158,6 +235,7 @@ See `kilorc.example` for a documented sample. Recognised keys:
     modal yes|no        vim-style modal editing (default no)
     system-clipboard yes|no  OSC-52 clipboard sync on copy (default yes)
     auto-pairs yes|no   auto-close () [] {} and "" (default yes)
+    mouse yes|no        click, drag-select and wheel-scroll (default yes)
 
 Known limitations
 -----------------

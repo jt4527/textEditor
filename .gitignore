@@ -1,9 +1,18 @@
-# Compiled binary
+# Compiled binaries
 /kilo
+/kilo-debug
 
 # Persistent undo journals
 .*.kilo-history
 .*.kilo-history.tmp
+
+# Recovery files for unsaved changes (see README)
+.*.kilo-swap
+.*.kilo-tmp-*
+kilo-recovered-*.txt
+
+# Python test cache
+__pycache__/
 
 # Editor / OS cruft
 *~

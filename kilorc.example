@@ -44,3 +44,8 @@ system-clipboard = yes
 # the cursor between them; typing the closer skips past an inserted one.
 # Default: yes
 auto-pairs = yes
+
+# Mouse support: click to place the cursor, drag to select, wheel to
+# scroll. While it is on, hold Shift to use the terminal's own text
+# selection instead. Default: yes
+mouse = yes
