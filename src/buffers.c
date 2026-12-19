@@ -31,6 +31,7 @@ void editorAddBuffer(char *filename) {
     E.numbuffers++;
     E.active = E.numbuffers - 1;
     memset(&E.buf[E.active], 0, sizeof(struct editorBuffer));
+    E.buf[E.active].wrap_cols = editor_wrap_cols; /* rows get wrapped for this */
 
     if (filename) editorOpen(filename);
 }
@@ -58,5 +59,6 @@ void editorCloseBuffer(void) {
             sizeof(struct editorBuffer) * (E.numbuffers - idx - 1));
     E.numbuffers--;
     if (E.active >= E.numbuffers) E.active = E.numbuffers - 1;
+    editorSplitBufferClosed(idx);
     editorSetStatusMessage("Closed buffer %d", idx + 1);
 }

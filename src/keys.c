@@ -193,6 +193,17 @@ void editorProcessKeypress(void) {
             editorShowHelp();
             break;
 
+        case F6_KEY:
+            editorSplitFocus(1 - editorSplitActive());
+            break;
+
+        case ALT_ARROW_LEFT:
+        case ALT_ARROW_RIGHT:
+            if (!editorSplitOn())
+                editorSetStatusMessage("Not split -- Alt-\\ splits the screen");
+            editorSplitFocus(c == ALT_ARROW_LEFT ? 0 : 1);
+            break;
+
         case CTRL_KEY('_'): /* what terminals send for Ctrl-/ (and Ctrl-_) */
             editorToggleComment();
             break;
@@ -270,6 +281,8 @@ void editorProcessKeypress(void) {
                 int k = c - META_BASE;
                 if (k == 'r' || k == 'R') {
                     editorReplace();
+                } else if (k == '\\') {
+                    editorSplitToggle();             /* Alt-\ */
                 } else if (k == 'F') {
                     editorSearchFiles(NULL); /* Alt-Shift-F */
                 } else if (k == '/') {

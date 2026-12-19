@@ -62,6 +62,7 @@ the file that defines it; everything else is `static` to its file.
     help.c       the F1 help screen
     picker.c     the Ctrl-O file picker
     grep.c       search in all files
+    split.c      split screen: two panes side by side
     recent.c     the recent-files list
     theme.c      colour themes and colour values from .kilorc
     syntax.c     syntax highlighting
@@ -156,6 +157,18 @@ Multiple buffers
 
 The status bar shows `[i/N]` when more than one buffer is open. Each buffer
 keeps its own cursor, scroll position and modified flag.
+
+Split screen
+
+    Alt-\         split the screen into two panes side by side, or unsplit
+    Alt-Left/Right go to the left / right pane (F6 swaps between them)
+
+Each pane shows a buffer: open another file in a pane with Ctrl-O or switch
+it with Alt-1..9, or show the same file in both, each pane with its own
+cursor and scroll position; edits show up in both. Clicking a pane makes it
+the active one, and the mouse wheel scrolls the pane it is over. The active
+pane's status bar is bold, the other's dim. Unsplitting keeps the active
+pane.
 
 Opening files: the file picker
 

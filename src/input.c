@@ -287,6 +287,37 @@ void editorHandleMouse(void) {
     static int anchor_y, anchor_x;
 
     int b = mouse_button;
+    int button = b & 3;
+    int motion = b & 32;
+    int shift = b & 4;
+    int press = !mouse_release && !motion && !(b & 64) && button == 0;
+
+    /* split screen: which pane is the mouse over (-1: the divider)? */
+    int pane = editorSplitPaneAt(mouse_x);
+    int mx = mouse_x;
+    if (editorSplitOn()) {
+        int act = editorSplitActive();
+        if (b & 64) {
+            /* the wheel scrolls the pane it is over, without moving focus */
+            if (pane >= 0 && pane != act && !mouse_release) {
+                editorSplitFocus(pane);
+                editorScrollView((b & 1) ? 3 : -3);
+                editorSplitFocus(act);
+                return;
+            }
+        } else if (press && pane >= 0 && pane != act) {
+            editorSplitFocus(pane);   /* a click picks the pane */
+            dragging = 0;
+            act = pane;
+        } else if (press && pane < 0) {
+            return;                   /* on the divider */
+        }
+        /* coordinates within the active pane (a drag stays inside it) */
+        int w = editorSplitPaneWidth();
+        mx = mouse_x - editorSplitPaneX(act);
+        if (mx < 0) mx = 0;
+        if (mx > w - 1) mx = w - 1;
+    }
 
     if (b & 64) { /* wheel: 64 up, 65 down */
         if (!mouse_release) editorScrollView((b & 1) ? 3 : -3);
@@ -298,10 +329,7 @@ void editorHandleMouse(void) {
     }
 
     int y, x;
-    editorScreenToPos(mouse_y, mouse_x, &y, &x);
-    int button = b & 3;
-    int motion = b & 32;
-    int shift = b & 4;
+    editorScreenToPos(mouse_y, mx, &y, &x);
 
     if (mouse_release) {
         dragging = 0;

@@ -816,6 +816,94 @@ def search_in_files_sees_unsaved_changes(d):
         assert k.lines()[3].strip().startswith("1  zebra int main"), k.lines()[3]
 
 
+# ------------------------------------------------------------ split screen ---
+
+ALT_BACKSLASH = "\x1b\\"
+ALT_LEFT, ALT_RIGHT = "\x1b[1;3D", "\x1b[1;3C"
+F6 = "\x1b[17~"
+
+
+def panes(k):
+    """The left and right halves of each screen line."""
+    w = (k.cols - 1) // 2
+    return [(l[:w].rstrip(), l[w + 1:].rstrip()) for l in k.screen.display]
+
+
+@test
+def split_screen_two_files_side_by_side(d):
+    write(d, "a.c", "int a;\n")
+    write(d, "b.txt", "bee\n")
+    with Kilo(["a.c", "b.txt"], cwd=d, cols=61, rows=10) as k:
+        k.send(ALT_BACKSLASH)
+        assert k.screen.display[0][30] == "\u2502", repr(k.screen.display[0])
+        k.send("\x1b2")                          # right pane shows b.txt
+        rows = panes(k)
+        assert rows[0] == ("1 int a;", "1 bee"), rows[0]
+        k.send("X")
+        k.send(ALT_LEFT)
+        k.send("Y")
+        k.send(k.CTRL("s"))
+        k.send(F6)
+        k.send(k.CTRL("s"))
+        k.send(ALT_BACKSLASH)                    # unsplit: the active pane stays
+        assert k.lines()[0] == "1 Xbee", k.lines()[0]
+        assert "\u2502" not in k.screen.display[0]
+    assert read(d, "a.c") == "Yint a;\n"
+    assert read(d, "b.txt") == "Xbee\n"
+
+
+@test
+def split_screen_same_file_with_separate_cursors(d):
+    write(d, "a.c", "one\ntwo\nthree\n")
+    with Kilo(["a.c"], cwd=d, cols=81, rows=10) as k:
+        k.send(ALT_BACKSLASH)
+        k.keys(k.DOWN, k.DOWN, k.END)
+        k.send("!")
+        rows = panes(k)
+        assert rows[2] == ("3 three!", "3 three!"), rows[2]   # edit shows in both
+        assert rows[-2][1].endswith("3/3 | col 7"), rows[-2]
+        assert rows[-2][0].endswith("1/3 | col 1"), rows[-2]  # left cursor unmoved
+        k.send(ALT_LEFT)
+        assert k.cursor() == (0, 2), k.cursor()
+        k.keys(k.DOWN, k.DOWN)
+        k.send(k.CTRL("k"))                     # delete "three!" and "two" here:
+        k.send(k.CTRL("k"))                     # the right pane's cursor was on it
+        assert [r[0] for r in panes(k)[:2]] == ["1 one", "  ~"], panes(k)
+        k.send(F6)                               # right pane: cursor pulled back in
+        k.send("?")
+        assert panes(k)[0] == ("1 one", "1 one"), panes(k)
+        assert panes(k)[1] == ("2 ?", "2 ?"), panes(k)
+
+
+@test
+def split_screen_mouse_picks_and_scrolls_panes(d):
+    write(d, "long.txt", "".join("line %d\n" % i for i in range(1, 41)))
+    with Kilo(["long.txt"], cwd=d, cols=61, rows=10) as k:
+        k.send(ALT_BACKSLASH)                    # right pane active
+        k.send("\x1b[<0;6;3M\x1b[<0;6;3m")      # click the left pane, row 3
+        assert k.cursor() == (2, 5), k.cursor()
+        assert panes(k)[-2][0].endswith("3/40 | col 3"), panes(k)[-2]
+        k.send("\x1b[<65;40;3M")                 # wheel over the right pane
+        assert panes(k)[0][1].startswith(" 4 line 4"), panes(k)[0]
+        assert panes(k)[0][0].startswith(" 1 line 1")  # the left didn't move
+        assert k.cursor() == (2, 5), k.cursor()          # and kept the focus
+
+
+@test
+def split_screen_closing_a_buffer(d):
+    write(d, "a.c", "int a;\n")
+    write(d, "b.txt", "bee\n")
+    with Kilo(["a.c", "b.txt"], cwd=d, cols=61, rows=10) as k:
+        k.send(ALT_BACKSLASH)
+        k.send("\x1b2")
+        k.send(k.CTRL("w"))                      # close b.txt in the right pane
+        rows = panes(k)
+        assert rows[0] == ("1 int a;", "1 int a;"), rows[0]
+        k.send(ALT_LEFT)
+        k.send("Z")
+        assert panes(k)[0] == ("1 Zint a;", "1 Zint a;"), panes(k)[0]
+
+
 # ---------------------------------------------------------- robustness ---
 
 @test
@@ -832,7 +920,8 @@ def random_keys_do_not_crash(d):
             "\x1b[<65;5;3M", "\x1b[<64;5;3M", "\x1b[<32;9;4M",
             CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
             CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""',
-            CTRL_O, "\x15", "\x17", ALT_SHIFT_F]
+            CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
+            ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005)

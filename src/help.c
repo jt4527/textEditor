@@ -11,6 +11,8 @@ static const char *help_text[] = {
     "  Ctrl-N            new empty buffer",
     "  Ctrl-W            close this buffer",
     "  Alt-1 .. Alt-9    switch to buffer 1..9",
+    "  Alt-\\             split the screen / unsplit",
+    "  Alt-Left / Right  go to the left / right pane (F6 swaps panes)",
     "",
     "MOVING",
     "  Arrows            move; Up/Down remember the column",

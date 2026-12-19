@@ -48,14 +48,12 @@ void editorPrepareLayout(void) {
         }
     }
 
-    if (target != editor_wrap_cols) {
-        editor_wrap_cols = target;
-        for (int b = 0; b < E.numbuffers; b++) {
-            struct editorBuffer *bfr = &E.buf[b];
-            for (int i = 0; i < bfr->numrows; i++) {
-                editorRowComputeWrap(&bfr->row[i]);
-            }
-        }
+    /* Each buffer remembers the width its rows are wrapped for, so two
+       panes of different files don't make each other re-wrap. */
+    editor_wrap_cols = target;
+    if (CB->wrap_cols != target) {
+        for (int i = 0; i < CB->numrows; i++) editorRowComputeWrap(&CB->row[i]);
+        CB->wrap_cols = target;
     }
 }
 
@@ -219,7 +217,9 @@ static void editorUpdateMatchingBrackets(void) {
     match_row2 = fy;     match_cx2 = fx;
 }
 
-static void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filerow) {
+/* Draw one screen line of a row; returns the columns it took (gutter
+   included). */
+static int editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filerow) {
     int rx0, rxend, maxcols, pad = 0;
     if (editor_wrap_cols > 0) {
         rx0 = (row->wrap && seg < row->nwrap) ? row->wrap[seg] : 0;
@@ -349,36 +349,40 @@ static void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filero
     }
     free(tabstart);
     abAppend(ab, "\x1b[0m", 4);
+    return editor_gw + used;
 }
 
-static void editorDrawRows(struct abuf *ab) {
+/* Draw the text area into lines[0 .. screenrows-1], each padded to
+   exactly E.screencols columns (so a pane never spills into the next). */
+static void editorDrawRows(struct abuf *lines) {
     int r = CB->rowoff, s = CB->segoff;
     if (r > CB->numrows) { r = CB->numrows; s = 0; }
 
     for (int y = 0; y < E.screenrows; y++) {
+        struct abuf *ab = &lines[y];
+        int width = 0;
         if (r >= CB->numrows) {
             if (editor_gw > 0) {
                 char pad[40];
                 int n = snprintf(pad, sizeof(pad), "%*s", editor_gw, "");
                 abAppend(ab, pad, n);
+                width += n;
             }
+            abAppend(ab, "~", 1);
+            width++;
             if (CB->numrows == 0 && y == E.screenrows / 3) {
                 char welcome[80];
                 int welcomelen = snprintf(welcome, sizeof(welcome),
                                           "Kilo editor -- version %s", KILO_VERSION);
-                if (welcomelen > editor_textcols) welcomelen = editor_textcols;
-                int padding = (editor_textcols - welcomelen) / 2;
-                if (padding) {
-                    abAppend(ab, "~", 1);
-                    padding--;
-                }
-                while (padding--) abAppend(ab, " ", 1);
+                if (welcomelen > editor_textcols - 1) welcomelen = editor_textcols - 1;
+                if (welcomelen < 0) welcomelen = 0;
+                int padding = (editor_textcols - welcomelen) / 2 - 1;
+                for (; padding > 0; padding--, width++) abAppend(ab, " ", 1);
                 abAppend(ab, welcome, welcomelen);
-            } else {
-                abAppend(ab, "~", 1);
+                width += welcomelen;
             }
         } else {
-            editorDrawRowSegment(ab, &CB->row[r], s, r);
+            width = editorDrawRowSegment(ab, &CB->row[r], s, r);
             if (s + 1 < CB->row[r].nwrap) {
                 s++;
             } else {
@@ -386,14 +390,15 @@ static void editorDrawRows(struct abuf *ab) {
                 s = 0;
             }
         }
-
-        abAppend(ab, "\x1b[K", 3);
-        abAppend(ab, "\r\n", 2);
+        for (; width < E.screencols; width++) abAppend(ab, " ", 1);
     }
 }
 
-static void editorDrawStatusBar(struct abuf *ab) {
-    abAppend(ab, "\x1b[7m", 4);
+static void editorDrawStatusBar(struct abuf *ab, int focused) {
+    /* split screen: the active pane's bar is bold, the other's dim */
+    if (!editorSplitOn()) abAppend(ab, "\x1b[0;7m", 6);
+    else if (focused) abAppend(ab, "\x1b[0;1;7m", 8);
+    else abAppend(ab, "\x1b[0;2;7m", 8);
     int cols = E.screencols;
 
     char pre[64];
@@ -428,6 +433,18 @@ static void editorDrawStatusBar(struct abuf *ab) {
     int namew = editorStrWidth(name, namelen);
     int room = cols - rlen - 1 - prew - postw;
     int show_right = 1;
+    if (room < namew && room < 12) {
+        /* narrow (e.g. a split pane): the name matters more than the
+           line count, so shorten that first */
+        int dirty = editorBufferDirty(CB);
+        snprintf(post, sizeof(post), "%s", dirty ? " (modified)" : "");
+        postw = strlen(post);
+        if (cols - prew - postw < namew && cols - prew - postw < 16) {
+            snprintf(post, sizeof(post), "%s", dirty ? " +" : "");
+            postw = strlen(post);
+        }
+        room = cols - rlen - 1 - prew - postw;
+    }
     if (room < namew && room < 12) {
         /* not even a shortened name would fit: give the name the room */
         show_right = 0;
@@ -466,8 +483,7 @@ static void editorDrawStatusBar(struct abuf *ab) {
         abAppend(ab, " ", 1);
         used++;
     }
-    abAppend(ab, "\x1b[m", 3);
-    abAppend(ab, "\r\n", 2);
+    abAppend(ab, "\x1b[0m", 4);
 }
 
 static void editorDrawMessageBar(struct abuf *ab) {
@@ -499,21 +515,73 @@ void editorRefreshScreen(void) {
         editorDrawGrep();
         return;
     }
+    int full = E.screencols;
+    int rows = E.screenrows + 1;          /* text lines + the status bar */
+    struct abuf *mine = calloc(rows, sizeof(struct abuf));
+    struct abuf *other = NULL;
+    int split = editorSplitOn();
+    int pw = split ? editorSplitPaneWidth() : full;
+
+    if (split) {
+        /* the inactive pane first, so the active pane's layout is what
+           stays in effect for handling keys afterwards */
+        other = calloc(rows, sizeof(struct abuf));
+        E.screencols = pw;
+        editorSplitDrawOther(other);
+    }
+    int cur_y = 0, cur_x = 0;
+    E.screencols = pw;
+    editorDrawPane(mine, 1, &cur_y, &cur_x);
+    E.screencols = full;
+
+    struct abuf ab = ABUF_INIT;
+    /* begin synchronized update (terminals that don't know it ignore it) */
+    abAppend(&ab, "\x1b[?2026h\x1b[?25l\x1b[H", 17);
+
+    int left_is_mine = !split || editorSplitActive() == 0;
+    char div[STYLE_LEN + 32];
+    int dn = editorStyleSeq(STYLE_LINENO, 0, div, sizeof(div));
+    dn += snprintf(div + dn, sizeof(div) - dn, "\xe2\x94\x82\x1b[0m"); /* │ */
+    for (int y = 0; y < rows; y++) {
+        struct abuf *l = left_is_mine ? &mine[y] : &other[y];
+        abAppend(&ab, l->b, l->len);
+        if (split) {
+            struct abuf *r = left_is_mine ? &other[y] : &mine[y];
+            abAppend(&ab, div, dn);
+            abAppend(&ab, r->b, r->len);
+        }
+        abAppend(&ab, "\x1b[K\r\n", 5);
+    }
+    editorDrawMessageBar(&ab);
+
+    if (split && editorSplitActive() == 1) cur_x += pw + 1;
+    char buf[32];
+    snprintf(buf, sizeof(buf), "\x1b[%d;%dH", cur_y + 1, cur_x + 1);
+    abAppend(&ab, buf, strlen(buf));
+    abAppend(&ab, "\x1b[?25h\x1b[?2026l", 14);
+
+    if (write(STDOUT_FILENO, ab.b, ab.len) < 0) { /* terminal gone */ }
+    abFree(&ab);
+    for (int y = 0; y < rows; y++) {
+        abFree(&mine[y]);
+        if (other) abFree(&other[y]);
+    }
+    free(mine);
+    free(other);
+}
+
+/* Draw the current buffer as one pane, E.screencols wide: its text lines
+   into lines[0 .. screenrows-1] and its status bar into lines[screenrows].
+   If cur_y/cur_x are given, they get the cursor's place in the pane. */
+void editorDrawPane(struct abuf *lines, int focused, int *cur_y, int *cur_x) {
     editorPrepareLayout();
     editorScroll();
     editorUpdateMatchingBrackets();
 
-    struct abuf ab = ABUF_INIT;
+    editorDrawRows(lines);
+    editorDrawStatusBar(&lines[E.screenrows], focused);
 
-    /* begin synchronized update (terminals that don't know it ignore it) */
-    abAppend(&ab, "\x1b[?2026h", 8);
-    abAppend(&ab, "\x1b[?25l", 6);
-    abAppend(&ab, "\x1b[H", 3);
-
-    editorDrawRows(&ab);
-    editorDrawStatusBar(&ab);
-    editorDrawMessageBar(&ab);
-
+    if (!cur_y) return;
     int cdy = editorVLine(CB->cy);
     if (CB->cy < CB->numrows) cdy += editorRowSegAt(&CB->row[CB->cy], CB->rx);
     int top = editorVLine(CB->rowoff) +
@@ -532,19 +600,11 @@ void editorRefreshScreen(void) {
             segcol = editorRenderCol(row, segstart);
         }
     }
-
-    int scr_x = editor_gw + (ccol - segcol) - CB->coloff + 1;
-    if (scr_x < 1) scr_x = 1;
-
-    char buf[32];
-    snprintf(buf, sizeof(buf), "\x1b[%d;%dH", scr_y + 1, scr_x);
-    abAppend(&ab, buf, strlen(buf));
-
-    abAppend(&ab, "\x1b[?25h", 6);
-    abAppend(&ab, "\x1b[?2026l", 8);
-
-    if (write(STDOUT_FILENO, ab.b, ab.len) < 0) { /* terminal gone */ }
-    abFree(&ab);
+    int scr_x = editor_gw + (ccol - segcol) - CB->coloff;
+    if (scr_x < 0) scr_x = 0;
+    if (scr_x > E.screencols - 1) scr_x = E.screencols - 1;
+    *cur_y = scr_y;
+    *cur_x = scr_x;
 }
 
 void editorSetStatusMessage(const char *fmt, ...) {

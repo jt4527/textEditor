@@ -147,6 +147,7 @@ int editorReadKey(void) {
                         case 1: case 7: return HOME_KEY;
                         case 3: return (p2 == 5) ? CTRL_DEL : DEL_KEY;
                         case 11: return F1_KEY;
+                        case 17: return F6_KEY;
                         case 4: case 8: return END_KEY;
                         case 5: return PAGE_UP;
                         case 6: return PAGE_DOWN;
@@ -169,6 +170,8 @@ int editorReadKey(void) {
                     if (p2 == 3) {
                         if (base == ARROW_UP) return ALT_ARROW_UP;
                         if (base == ARROW_DOWN) return ALT_ARROW_DOWN;
+                        if (base == ARROW_LEFT) return ALT_ARROW_LEFT;
+                        if (base == ARROW_RIGHT) return ALT_ARROW_RIGHT;
                     }
                     return base;
                 } else if (final_byte == 'H') {

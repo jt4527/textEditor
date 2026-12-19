@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.5.0"
+#define KILO_VERSION "0.6.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -69,7 +69,10 @@ enum editorKey {
     CTRL_HOME,       /* start / end of the file */
     CTRL_END,
     CTRL_DEL,        /* delete the word after the cursor */
-    F1_KEY           /* help */
+    F1_KEY,          /* help */
+    F6_KEY,          /* switch pane */
+    ALT_ARROW_LEFT,  /* switch to the left / right pane */
+    ALT_ARROW_RIGHT
 };
 
 enum editorHighlight {
@@ -183,6 +186,7 @@ struct editorBuffer {
        passing through a short line doesn't lose the cursor's column */
     int want_col;
     int want_valid;
+    int wrap_cols;     /* the width this buffer's rows are wrapped for */
     /* how the file looked on disk, so saving writes it back the same way */
     int crlf;          /* lines ended in \r\n */
     int no_eol;        /* the last line had no trailing newline */
@@ -387,6 +391,7 @@ int editorVLine(int rowidx);
 int editorRowSegAt(erow *row, int rx);
 void editorScroll(void);
 void editorRefreshScreen(void);
+void editorDrawPane(struct abuf *lines, int focused, int *cur_y, int *cur_x);
 void editorSetStatusMessage(const char *fmt, ...);
 void abAppend(struct abuf *ab, const char *s, int len);
 void abFree(struct abuf *ab);
@@ -409,6 +414,18 @@ char *editorPickFile(const char *start_text);
 /* grep.c -- Search in all files under the current folder */
 void editorDrawGrep(void);
 void editorSearchFiles(const char *start);
+
+/* split.c -- Two panes side by side */
+int editorSplitOn(void);
+int editorSplitActive(void);
+int editorSplitPaneWidth(void);
+int editorSplitPaneX(int p);
+int editorSplitPaneAt(int x);
+void editorLayoutActive(void);
+void editorSplitToggle(void);
+void editorSplitFocus(int p);
+void editorSplitBufferClosed(int idx);
+void editorSplitDrawOther(struct abuf *lines);
 
 /* help.c -- The F1 help screen: every key on one scrollable page */
 void editorDrawHelp(void);
