@@ -184,6 +184,7 @@ void editorOpen(char *filename) {
     free(line);
     fclose(fp);
     CB->crlf = (crlf_lines > 0 && crlf_lines * 2 >= nl_lines);
+    if (CB->syntax == NULL) editorSelectSyntaxHighlight(); /* "#!" line? */
     CB->no_eol = (CB->numrows > 0 && !last_had_nl);
     editorRecordDiskState(CB);
 

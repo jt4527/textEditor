@@ -156,6 +156,183 @@ char *F_HL_keywords[] = {
     "len_trim|", "index|", "scan|", "verify|", "null|", "new_line|", NULL
 };
 
+char *JAVA_HL_extensions[] = { ".java", NULL };
+char *JAVA_HL_keywords[] = {
+    "abstract", "assert", "break", "case", "catch", "class", "const",
+    "continue", "default", "do", "else", "enum", "extends", "final",
+    "finally", "for", "goto", "if", "implements", "import", "instanceof",
+    "interface", "native", "new", "package", "private", "protected", "public",
+    "return", "static", "strictfp", "super", "switch", "synchronized", "this",
+    "throw", "throws", "transient", "try", "volatile", "while", "var",
+    "record", "sealed", "permits", "yield", "true", "false", "null",
+    "boolean|", "byte|", "char|", "double|", "float|", "int|", "long|",
+    "short|", "void|", "String|", "Object|", "Integer|", "List|", "Map|",
+    NULL
+};
+
+char *CS_HL_extensions[] = { ".cs", NULL };
+char *CS_HL_keywords[] = {
+    "abstract", "as", "base", "break", "case", "catch", "checked", "class",
+    "const", "continue", "default", "delegate", "do", "else", "enum", "event",
+    "explicit", "extern", "finally", "fixed", "for", "foreach", "goto", "if",
+    "implicit", "in", "interface", "internal", "is", "lock", "namespace",
+    "new", "operator", "out", "override", "params", "private", "protected",
+    "public", "readonly", "ref", "return", "sealed", "sizeof", "stackalloc",
+    "static", "struct", "switch", "this", "throw", "try", "typeof",
+    "unchecked", "unsafe", "using", "virtual", "volatile", "while", "async",
+    "await", "var", "record", "get", "set", "init", "yield", "true", "false",
+    "null", "bool|", "byte|", "char|", "decimal|", "double|", "float|",
+    "int|", "long|", "object|", "sbyte|", "short|", "string|", "uint|",
+    "ulong|", "ushort|", "void|", "dynamic|", NULL
+};
+
+char *KT_HL_extensions[] = { ".kt", ".kts", NULL };
+char *KT_HL_keywords[] = {
+    "as", "break", "class", "continue", "do", "else", "false", "for", "fun",
+    "if", "in", "interface", "is", "null", "object", "package", "return",
+    "super", "this", "throw", "true", "try", "typealias", "val", "var",
+    "when", "while", "by", "catch", "constructor", "finally", "get", "import",
+    "init", "set", "where", "abstract", "annotation", "companion", "const",
+    "data", "enum", "final", "inline", "inner", "internal", "lateinit",
+    "open", "operator", "out", "override", "private", "protected", "public",
+    "sealed", "suspend", "vararg", "Int|", "Long|", "Short|", "Byte|",
+    "Double|", "Float|", "Boolean|", "Char|", "String|", "Unit|", "Any|",
+    "Nothing|", "List|", "Map|", "Set|", "Array|", NULL
+};
+
+char *SWIFT_HL_extensions[] = { ".swift", NULL };
+char *SWIFT_HL_keywords[] = {
+    "associatedtype", "class", "deinit", "enum", "extension", "fileprivate",
+    "func", "import", "init", "inout", "internal", "let", "open", "operator",
+    "private", "protocol", "public", "rethrows", "static", "struct",
+    "subscript", "typealias", "var", "break", "case", "continue", "default",
+    "defer", "do", "else", "fallthrough", "for", "guard", "if", "in",
+    "repeat", "return", "switch", "where", "while", "as", "catch", "false",
+    "is", "nil", "super", "self", "Self", "throw", "throws", "true", "try",
+    "async", "await", "some", "any", "Int|", "Double|", "Float|", "Bool|",
+    "String|", "Character|", "Array|", "Dictionary|", "Set|", "Optional|",
+    "Void|", NULL
+};
+
+char *PHP_HL_extensions[] = { ".php", NULL };
+char *PHP_HL_keywords[] = {
+    "abstract", "and", "array", "as", "break", "callable", "case", "catch",
+    "class", "clone", "const", "continue", "declare", "default", "do", "echo",
+    "else", "elseif", "empty", "endfor", "endforeach", "endif", "endswitch",
+    "endwhile", "extends", "final", "finally", "fn", "for", "foreach",
+    "function", "global", "goto", "if", "implements", "include",
+    "include_once", "instanceof", "interface", "isset", "list", "match",
+    "namespace", "new", "or", "print", "private", "protected", "public",
+    "readonly", "require", "require_once", "return", "static", "switch",
+    "throw", "trait", "try", "unset", "use", "var", "while", "xor", "yield",
+    "true", "false", "null", "int|", "float|", "bool|", "string|", "void|",
+    "mixed|", "object|", "iterable|", NULL
+};
+
+char *SQL_HL_extensions[] = { ".sql", NULL };
+char *SQL_HL_keywords[] = {
+    "select", "from", "where", "insert", "into", "values", "update", "set",
+    "delete", "create", "table", "drop", "alter", "add", "index", "view",
+    "join", "inner", "left", "right", "outer", "full", "on", "as", "and",
+    "or", "not", "null", "is", "in", "exists", "between", "like", "group",
+    "by", "order", "having", "limit", "offset", "union", "all", "distinct",
+    "case", "when", "then", "else", "end", "primary", "key", "foreign",
+    "references", "default", "unique", "check", "constraint", "begin",
+    "commit", "rollback", "transaction", "with", "returning", "if", "int|",
+    "integer|", "bigint|", "smallint|", "varchar|", "char|", "text|",
+    "boolean|", "date|", "timestamp|", "numeric|", "decimal|", "real|",
+    "float|", "serial|", "blob|", NULL
+};
+
+char *YAML_HL_extensions[] = { ".yml", ".yaml", NULL };
+char *YAML_HL_keywords[] = {
+    "true", "false", "null", "yes", "no", NULL
+};
+
+char *TOML_HL_extensions[] = { ".toml", NULL };
+char *TOML_HL_keywords[] = {
+    "true", "false", NULL
+};
+
+char *DOCKER_HL_extensions[] = { "Dockerfile", "Containerfile", ".dockerfile", NULL };
+char *DOCKER_HL_keywords[] = {
+    "FROM", "RUN", "CMD", "LABEL", "EXPOSE", "ENV", "ADD", "COPY",
+    "ENTRYPOINT", "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD", "STOPSIGNAL",
+    "HEALTHCHECK", "SHELL", "AS", NULL
+};
+
+char *PERL_HL_extensions[] = { ".pl", ".pm", NULL };
+char *PERL_HL_keywords[] = {
+    "my", "our", "local", "sub", "package", "use", "require", "if", "elsif",
+    "else", "unless", "while", "until", "for", "foreach", "last", "next",
+    "redo", "return", "do", "eval", "die", "warn", "print", "printf", "say",
+    "and", "or", "not", "eq", "ne", "lt", "gt", "le", "ge", "cmp", "undef",
+    "defined", "ref", "bless", "qw", NULL
+};
+
+char *R_HL_extensions[] = { ".r", ".R", NULL };
+char *R_HL_keywords[] = {
+    "function", "if", "else", "repeat", "while", "for", "in", "next", "break",
+    "return", "TRUE", "FALSE", "NULL", "NA", "Inf", "NaN", "library",
+    "require", NULL
+};
+
+char *ZIG_HL_extensions[] = { ".zig", NULL };
+char *ZIG_HL_keywords[] = {
+    "const", "var", "fn", "pub", "return", "if", "else", "while", "for",
+    "break", "continue", "switch", "defer", "errdefer", "try", "catch",
+    "orelse", "unreachable", "struct", "enum", "union", "error", "test",
+    "comptime", "inline", "extern", "export", "packed", "align", "and", "or",
+    "null", "undefined", "true", "false", "usingnamespace", "async", "await",
+    "suspend", "resume", "u8|", "u16|", "u32|", "u64|", "usize|", "i8|",
+    "i16|", "i32|", "i64|", "isize|", "f32|", "f64|", "bool|", "void|",
+    "anytype|", "type|", "noreturn|", NULL
+};
+
+char *HS_HL_extensions[] = { ".hs", NULL };
+char *HS_HL_keywords[] = {
+    "module", "import", "qualified", "as", "hiding", "where", "let", "in",
+    "case", "of", "if", "then", "else", "data", "type", "newtype", "class",
+    "instance", "deriving", "do", "forall", "infixl", "infixr", "infix",
+    "Int|", "Integer|", "Double|", "Float|", "Bool|", "Char|", "String|",
+    "Maybe|", "Either|", "IO|", NULL
+};
+
+char *SCALA_HL_extensions[] = { ".scala", ".sc", NULL };
+char *SCALA_HL_keywords[] = {
+    "abstract", "case", "catch", "class", "def", "do", "else", "extends",
+    "false", "final", "finally", "for", "if", "implicit", "import", "lazy",
+    "match", "new", "null", "object", "override", "package", "private",
+    "protected", "return", "sealed", "super", "this", "throw", "trait", "try",
+    "true", "type", "val", "var", "while", "with", "yield", "given", "using",
+    "enum", "then", "export", "Int|", "Long|", "Double|", "Float|",
+    "Boolean|", "Char|", "String|", "Unit|", "Any|", "Option|", "List|",
+    "Map|", NULL
+};
+
+char *DART_HL_extensions[] = { ".dart", NULL };
+char *DART_HL_keywords[] = {
+    "abstract", "as", "assert", "async", "await", "break", "case", "catch",
+    "class", "const", "continue", "covariant", "default", "deferred", "do",
+    "dynamic", "else", "enum", "export", "extends", "extension", "external",
+    "factory", "false", "final", "finally", "for", "get", "hide", "if",
+    "implements", "import", "in", "interface", "is", "late", "library",
+    "mixin", "new", "null", "on", "operator", "part", "required", "rethrow",
+    "return", "set", "show", "static", "super", "switch", "sync", "this",
+    "throw", "true", "try", "typedef", "var", "while", "with", "yield",
+    "int|", "double|", "num|", "bool|", "String|", "List|", "Map|", "Set|",
+    "Future|", "Stream|", "void|", NULL
+};
+
+char *EX_HL_extensions[] = { ".ex", ".exs", NULL };
+char *EX_HL_keywords[] = {
+    "def", "defp", "defmodule", "defmacro", "defstruct", "defprotocol",
+    "defimpl", "do", "end", "fn", "if", "else", "unless", "case", "cond",
+    "when", "with", "for", "receive", "try", "catch", "rescue", "after",
+    "raise", "import", "alias", "require", "use", "quote", "unquote", "true",
+    "false", "nil", "and", "or", "not", "in", NULL
+};
+
 struct editorSyntax HLDB[] = {
     {"c", C_HL_extensions, C_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
@@ -183,7 +360,39 @@ struct editorSyntax HLDB[] = {
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
     {"make", MK_HL_extensions, MK_HL_keywords, "#", "", "", 0},
     {"fortran", F_HL_extensions, F_HL_keywords, "!", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS}
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"java", JAVA_HL_extensions, JAVA_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+    {"csharp", CS_HL_extensions, CS_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+    {"kotlin", KT_HL_extensions, KT_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+    {"swift", SWIFT_HL_extensions, SWIFT_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+    {"php", PHP_HL_extensions, PHP_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"sql", SQL_HL_extensions, SQL_HL_keywords, "--", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE},
+    {"yaml", YAML_HL_extensions, YAML_HL_keywords, "#", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"toml", TOML_HL_extensions, TOML_HL_keywords, "#", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+    {"dockerfile", DOCKER_HL_extensions, DOCKER_HL_keywords, "#", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"perl", PERL_HL_extensions, PERL_HL_keywords, "#", "=pod", "=cut",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"r", R_HL_extensions, R_HL_keywords, "#", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+    {"zig", ZIG_HL_extensions, ZIG_HL_keywords, "//", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS},
+    {"haskell", HS_HL_extensions, HS_HL_keywords, "--", "{-", "-}",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS},
+    {"scala", SCALA_HL_extensions, SCALA_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+    {"dart", DART_HL_extensions, DART_HL_keywords, "//", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+    {"elixir", EX_HL_extensions, EX_HL_keywords, "#", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES}
 };
 
 const unsigned int HLDB_ENTRIES = sizeof(HLDB) / sizeof(HLDB[0]);

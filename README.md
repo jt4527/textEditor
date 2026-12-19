@@ -307,9 +307,12 @@ Syntax highlighting
 -------------------
 
 Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
-Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby, Make and Fortran (detected by
-filename extension; `Makefile` / `GNUmakefile` are matched without an
-extension). See the `HLDB` array in `src/filetypes.c`. Adding a language is a matter of
+Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby, Make, Fortran, Java, C#,
+Kotlin, Swift, PHP, SQL, YAML, TOML, Dockerfile, Perl, R, Zig, Haskell,
+Scala, Dart and Elixir. They are recognised by the end of the file name
+(`.c`, `.py`, ...), by names like `Makefile` and `Dockerfile`, or for
+scripts without an extension by a first line such as `#!/bin/sh` or
+`#!/usr/bin/env python3`. SQL keywords match in any case. See the `HLDB` array in `src/filetypes.c`. Adding a language is a matter of
 adding an extension list, a keyword list (suffix a keyword with `|` to colour
 it as a "type") and comment delimiters to `HLDB`.
 

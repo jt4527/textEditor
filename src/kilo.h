@@ -99,6 +99,7 @@ enum editorStyleExtra {
 #define HL_TRIPLE_QUOTES     (1<<3) /* """...""" and '''...''' span lines (Python) */
 #define HL_BACKTICK_STRINGS  (1<<4) /* `...` spans lines, with escapes (JS) */
 #define HL_BACKTICK_RAW      (1<<5) /* `...` spans lines, no escapes (Go) */
+#define HL_KEYWORDS_NOCASE   (1<<6) /* keywords match in any case (SQL) */
 
 /* erow.hl_open_string values for triple-quoted strings (plain strings use
    the quote character itself) */

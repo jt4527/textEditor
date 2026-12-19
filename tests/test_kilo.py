@@ -520,6 +520,50 @@ def js_template_strings_and_go_raw_strings_span_lines(d):
         assert fg(k, 1, 2) == "brown", fg(k, 1, 2)      # backslash didn't escape `
 
 
+# file name, a keyword that starts a line, the line-comment marker
+LANGUAGES = [
+    ("a.c", "return", "//"), ("a.py", "def", "#"), ("a.js", "function", "//"),
+    ("a.ts", "const", "//"), ("a.rs", "fn", "//"), ("a.go", "func", "//"),
+    ("a.sh", "if", "#"), ("a.lua", "local", "--"), ("a.rb", "def", "#"),
+    ("Makefile", "ifeq", "#"), ("a.f90", "program", "!"),
+    ("A.java", "public", "//"), ("a.cs", "namespace", "//"), ("a.kt", "fun", "//"),
+    ("a.swift", "func", "//"), ("a.php", "function", "//"), ("a.sql", "select", "--"),
+    ("a.yaml", "true", "#"), ("a.toml", "false", "#"), ("Dockerfile", "FROM", "#"),
+    ("a.pl", "sub", "#"), ("a.R", "function", "#"), ("a.zig", "const", "//"),
+    ("a.hs", "module", "--"), ("a.scala", "def", "//"), ("a.dart", "class", "//"),
+    ("a.ex", "defmodule", "#"),
+]
+
+
+@test
+def every_language_highlights_keywords_and_comments(d):
+    bad = []
+    for name, kw, comment in LANGUAGES:
+        write(d, name, "%s x\n%s note\n" % (kw, comment))
+        with Kilo([name], cwd=d, cols=60, rows=6) as k:
+            got = (fg(k, 0, 2), fg(k, 1, 2))
+            if got != ("brown", "cyan"):
+                bad.append((name, got, k.lines()[-2]))
+    assert not bad, bad
+
+
+@test
+def language_detection_details(d):
+    os.makedirs(os.path.join(d, "my.config"))
+    write(d, "my.config/x.c", "int x;\n")
+    write(d, "script", "#!/usr/bin/env python3\nimport os\n")
+    write(d, "q.sql", "SELECT 1;\n")
+    write(d, "B.java", "int x;\n")
+    with Kilo(["my.config/x.c", "script", "q.sql", "B.java"], cwd=d, cols=70) as k:
+        assert " c | " in k.lines()[-2], k.lines()[-2]      # not fooled by ".config"
+        k.send("\x1b2")
+        assert "python" in k.lines()[-2] and fg(k, 1, 2) == "brown"
+        k.send("\x1b3")
+        assert fg(k, 0, 2) == "brown"                        # SQL in capitals
+        k.send("\x1b4")
+        assert fg(k, 0, 2) == "green"                        # a Java type
+
+
 # ---------------------------------------------------------------- themes ---
 
 @test

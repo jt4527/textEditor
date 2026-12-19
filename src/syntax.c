@@ -173,7 +173,10 @@ void editorUpdateSyntax(erow *row) {
                     int kw2 = keywords[j][klen - 1] == '|';
                     if (kw2) klen--;
 
-                    if (!strncmp(&r->render[i], keywords[j], klen) &&
+                    int same = (CB->syntax->flags & HL_KEYWORDS_NOCASE)
+                                   ? !strncasecmp(&r->render[i], keywords[j], klen)
+                                   : !strncmp(&r->render[i], keywords[j], klen);
+                    if (same &&
                         is_separator(r->render[i + klen])) {
                         memset(&r->hl[i], kw2 ? HL_KEYWORD2 : HL_KEYWORD1, klen);
                         i += klen;
@@ -198,29 +201,74 @@ void editorUpdateSyntax(erow *row) {
     }
 }
 
+static struct editorSyntax *syntaxNamed(const char *filetype) {
+    for (unsigned int j = 0; j < HLDB_ENTRIES; j++)
+        if (!strcmp(HLDB[j].filetype, filetype)) return &HLDB[j];
+    return NULL;
+}
+
+/* Which language does the file's name say? Extensions (".c") must end the
+   name; other patterns ("Makefile", "Dockerfile") must start it. Only the
+   last path component counts, so "my.config/x.c" is C. */
+static struct editorSyntax *syntaxForName(const char *filename) {
+    const char *base = strrchr(filename, '/');
+    base = base ? base + 1 : filename;
+    size_t bl = strlen(base);
+    for (unsigned int j = 0; j < HLDB_ENTRIES; j++) {
+        for (char **m = HLDB[j].filematch; *m; m++) {
+            size_t pl = strlen(*m);
+            if ((*m)[0] == '.') {
+                if (bl >= pl && !strcmp(base + bl - pl, *m)) return &HLDB[j];
+            } else if (!strncmp(base, *m, pl)) {
+                return &HLDB[j];
+            }
+        }
+    }
+    return NULL;
+}
+
+/* No telling name: look for a "#!" line, e.g. "#!/bin/sh" or
+   "#!/usr/bin/env python3". */
+static struct editorSyntax *syntaxForShebang(void) {
+    if (CB->numrows == 0) return NULL;
+    erow *row = &CB->row[0];
+    if (row->size < 3 || strncmp(row->chars, "#!", 2) != 0) return NULL;
+
+    char line[256];
+    snprintf(line, sizeof(line), "%.*s", row->size - 2, row->chars + 2);
+    char *interp = NULL;
+    for (char *w = strtok(line, " \t"); w; w = strtok(NULL, " \t")) {
+        char *slash = strrchr(w, '/');
+        char *name = slash ? slash + 1 : w;
+        if (!strcmp(name, "env") || name[0] == '-') continue; /* env, -S ... */
+        interp = name;
+        break;
+    }
+    if (!interp) return NULL;
+    /* drop a version number: python3.12 -> python */
+    size_t n = strlen(interp);
+    while (n > 0 && (isdigit((unsigned char)interp[n - 1]) || interp[n - 1] == '.')) n--;
+    interp[n] = '\0';
+
+    static const char *map[][2] = {
+        {"sh", "shell"}, {"bash", "shell"}, {"zsh", "shell"}, {"dash", "shell"},
+        {"ksh", "shell"}, {"python", "python"}, {"node", "javascript"},
+        {"nodejs", "javascript"}, {"deno", "javascript"}, {"ruby", "ruby"},
+        {"perl", "perl"}, {"lua", "lua"}, {"Rscript", "r"}, {"elixir", "elixir"},
+        {"php", "php"},
+    };
+    for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++)
+        if (!strcmp(interp, map[i][0])) return syntaxNamed(map[i][1]);
+    return NULL;
+}
+
 void editorSelectSyntaxHighlight(void) {
     CB->syntax = NULL;
     if (CB->filename == NULL) return;
 
-    for (unsigned int j = 0; j < HLDB_ENTRIES; j++) {
-        struct editorSyntax *s = &HLDB[j];
-        unsigned int i = 0;
-        while (s->filematch[i]) {
-            char *p = strstr(CB->filename, s->filematch[i]);
-            if (p != NULL) {
-                int patlen = strlen(s->filematch[i]);
-                if (s->filematch[i][0] != '.' || p[patlen] == '\0') {
-                    CB->syntax = s;
+    CB->syntax = syntaxForName(CB->filename);
+    if (!CB->syntax) CB->syntax = syntaxForShebang();
 
-                    int filerow;
-                    for (filerow = 0; filerow < CB->numrows; filerow++) {
-                        editorUpdateSyntax(&CB->row[filerow]);
-                    }
-
-                    return;
-                }
-            }
-            i++;
-        }
-    }
+    for (int filerow = 0; filerow < CB->numrows; filerow++)
+        editorUpdateSyntax(&CB->row[filerow]);
 }
