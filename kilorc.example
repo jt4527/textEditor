@@ -49,3 +49,24 @@ auto-pairs = yes
 # scroll. While it is on, hold Shift to use the terminal's own text
 # selection instead. Default: yes
 mouse = yes
+
+# Show tabs as an arrow and trailing spaces as dots. Default: no
+show-whitespace = no
+
+# Remove spaces and tabs at the ends of lines when saving (undoable with
+# Ctrl-Z). Leave off for Markdown that uses trailing spaces. Default: no
+trim-trailing-whitespace = no
+
+# Colour theme:
+#   default  the original 16 basic colours (works in every terminal)
+#   night    256 colours for dark backgrounds
+#   paper    256 colours for light backgrounds
+#   mono     no colour, just bold / dim / italic / underline
+theme = default
+
+# Change single colours on top of the theme. Parts: text comment keyword
+# type string number match search line-number whitespace. A style mixes a
+# colour (name, bright-name, 0-255 or #rrggbb), "on <colour>" for the
+# background, and bold / dim / italic / underline / reverse.
+#color-comment = italic gray
+#color-match = black on yellow

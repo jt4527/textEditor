@@ -436,6 +436,131 @@ def help_screen_opens_scrolls_and_closes(d):
     assert read(d, "h.txt") == "text\n"
 
 
+# -------------------------------------------------------------- comments ---
+
+CTRL_SLASH = "\x1f"
+
+
+@test
+def toggle_comment_line_and_selection(d):
+    write(d, "t.c", "int a;\n    if (x) {\n        y();\n    }\n")
+    with Kilo(["t.c"], cwd=d) as k:
+        k.send(CTRL_SLASH)
+        assert k.lines()[0] == "1 // int a;", k.lines()[0]
+        k.send(CTRL_SLASH)
+        assert k.lines()[0] == "1 int a;", k.lines()[0]
+        k.keys(k.DOWN, "\x1b[1;2B", "\x1b[1;2B", "\x1b[1;2B")
+        k.send(CTRL_SLASH)
+        assert k.lines()[1:4] == ["2     // if (x) {", "3     //     y();",
+                                  "4     // }"], k.lines()[1:4]
+        k.send(CTRL_SLASH)                       # selection kept: toggles back
+        assert k.lines()[1:4] == ["2     if (x) {", "3         y();", "4     }"]
+        k.send(CTRL_SLASH)
+        k.send(k.CTRL("z"))                      # one undo step
+        assert k.lines()[2] == "3         y();", k.lines()[2]
+        k.send(k.CTRL("s"))
+    assert read(d, "t.c") == "int a;\n    if (x) {\n        y();\n    }\n"
+
+
+@test
+def toggle_comment_keeps_the_cursor_on_its_text(d):
+    write(d, "t.c", "x;\nlonger_line(1);\n")
+    with Kilo(["t.c"], cwd=d) as k:
+        k.keys(k.DOWN, k.END)                    # after "longer_line(1);"
+        k.send("\x1b[1;2A")                      # select up into "x;"
+        k.send(CTRL_SLASH)
+        assert k.lines()[1] == "2 // longer_line(1);"
+        assert k.lines()[-2].endswith("1/2 | col 6"), k.lines()[-2]  # still after "x;"
+        k.keys(k.ESC, k.DOWN, k.END)
+        k.send(CTRL_SLASH)
+        k.send("!")
+        assert k.lines()[1] == "2 longer_line(1);!", k.lines()[1]
+
+
+@test
+def toggle_comment_per_language(d):
+    write(d, "a.py", "x = 1\n")
+    write(d, "b.html", "<p>hi</p>\n")
+    write(d, "c.json", "{}\n")
+    with Kilo(["a.py", "b.html", "c.json"], cwd=d) as k:
+        k.send(CTRL_SLASH)
+        assert k.lines()[0] == "1 # x = 1", k.lines()[0]
+        k.send("\x1b2")
+        k.send(CTRL_SLASH)
+        assert k.lines()[0] == "1 <!-- <p>hi</p> -->", k.lines()[0]
+        k.send(CTRL_SLASH)
+        assert k.lines()[0] == "1 <p>hi</p>", k.lines()[0]
+        k.send("\x1b3")
+        k.send(CTRL_SLASH)
+        assert "json files have no comments" in k.lines()[-1], k.lines()[-1]
+
+
+# ----------------------------------------------------------- highlighting ---
+
+def fg(k, y, x):
+    return k.screen.buffer[y][x].fg
+
+
+@test
+def python_triple_quoted_strings_span_lines(d):
+    write(d, "t.py", 'x = """first\ndef inside\n"""\ndef f(): pass\n')
+    with Kilo(["t.py"], cwd=d) as k:
+        assert fg(k, 1, 2) == "magenta", fg(k, 1, 2)    # "def" inside: string
+        assert fg(k, 3, 2) == "brown", fg(k, 3, 2)      # "def" after: keyword
+
+
+@test
+def js_template_strings_and_go_raw_strings_span_lines(d):
+    write(d, "t.js", "let s = `a\nlet b`;\nlet c = 1;\n")
+    write(d, "t.go", "x := `C:\\`\nvar y = 1\n")
+    with Kilo(["t.js", "t.go"], cwd=d) as k:
+        assert fg(k, 1, 2) == "magenta", fg(k, 1, 2)
+        assert fg(k, 2, 2) == "brown", fg(k, 2, 2)
+        k.send("\x1b2")
+        assert fg(k, 1, 2) == "brown", fg(k, 1, 2)      # backslash didn't escape `
+
+
+# ---------------------------------------------------------------- themes ---
+
+@test
+def themes_and_colour_overrides(d):
+    write(d, "t.c", "int x;\nreturn 0;\n")
+    write(d, ".kilorc", "theme = night\n")
+    with Kilo(["t.c"], cwd=d) as k:
+        assert fg(k, 0, 2) == "5fd7ff", fg(k, 0, 2)     # type: 256-colour 81
+        assert fg(k, 1, 2) == "ff5f87", fg(k, 1, 2)     # keyword: 204
+    write(d, ".kilorc", "color-keyword = bold #00ff00\ntheme = paper\n")
+    with Kilo(["t.c"], cwd=d) as k:
+        cell = k.screen.buffer[1][2]
+        assert cell.fg == "00ff00" and cell.bold, (cell.fg, cell.bold)
+        assert fg(k, 0, 2) == "005faf", fg(k, 0, 2)     # paper's type colour
+    write(d, ".kilorc", "theme = neon\ncolor-comment = sparkly\n")
+    with Kilo(["t.c"], cwd=d) as k:
+        assert "can't use color-comment = sparkly" in k.lines()[-1], k.lines()[-1]
+
+
+# ------------------------------------------------------------ whitespace ---
+
+@test
+def show_whitespace(d):
+    write(d, ".kilorc", "show-whitespace = yes\n")
+    write(d, "w.txt", "a\tb  \n")
+    with Kilo(["w.txt"], cwd=d) as k:
+        assert k.lines()[0] == "1 a\u2192      b\u00b7\u00b7", repr(k.lines()[0])
+
+
+@test
+def trim_trailing_whitespace_on_save(d):
+    write(d, ".kilorc", "trim-trailing-whitespace = yes\n")
+    write(d, "w.txt", "x  \ny\t\nz\n")
+    with Kilo(["w.txt"], cwd=d) as k:
+        k.send(k.CTRL("s"))
+        assert "trimmed 2 lines" in k.lines()[-1], k.lines()[-1]
+        assert read(d, "w.txt") == "x\ny\nz\n"
+        k.send(k.CTRL("z"))
+        assert "(modified)" in k.lines()[-2]
+
+
 # ---------------------------------------------------------- robustness ---
 
 @test
@@ -451,7 +576,7 @@ def random_keys_do_not_crash(d):
             "\x1b[200~x\r\n\ty日\x1b[201~", "\x1b[<0;5;3M", "\x1b[<0;5;3m",
             "\x1b[<65;5;3M", "\x1b[<64;5;3M", "\x1b[<32;9;4M",
             CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
-            CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~"]
+            CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""']
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005)

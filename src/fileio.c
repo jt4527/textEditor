@@ -211,6 +211,9 @@ void editorSave(void) {
         }
     }
 
+    /* trim-trailing-whitespace: done as an edit, so Ctrl-Z brings it back */
+    int trimmed = E.trim_ws ? editorTrimTrailingWhitespace() : 0;
+
     int len;
     char *buf = editorBufferToFileString(CB, &len);
     int r = editorWriteFileAtomic(CB->filename, buf, len, 0666);
@@ -222,7 +225,11 @@ void editorSave(void) {
         editorRecordDiskState(CB);
         editorSaveHistory();
         editorSwapRemove(CB);
-        editorSetStatusMessage("%d bytes written to disk", len);
+        if (trimmed)
+            editorSetStatusMessage("%d bytes written to disk (trimmed %d line%s)",
+                                   len, trimmed, trimmed == 1 ? "" : "s");
+        else
+            editorSetStatusMessage("%d bytes written to disk", len);
     } else {
         editorSetStatusMessage("Can't save! %s", strerror(err));
     }

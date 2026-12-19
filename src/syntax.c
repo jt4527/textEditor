@@ -69,6 +69,50 @@ void editorUpdateSyntax(erow *row) {
             }
 
             if (CB->syntax->flags & HL_HIGHLIGHT_STRINGS) {
+                int flags = CB->syntax->flags;
+                if (in_string == OPEN_TRIPLE_DQ || in_string == OPEN_TRIPLE_SQ) {
+                    /* inside """...""" or '''...''': ends at three quotes */
+                    char q = (char)(in_string & 0xFF);
+                    r->hl[i] = HL_STRING;
+                    if (c == '\\' && i + 1 < r->rsize) {
+                        r->hl[i + 1] = HL_STRING;
+                        i += 2;
+                        continue;
+                    }
+                    if (c == q && i + 2 < r->rsize && r->render[i + 1] == q &&
+                        r->render[i + 2] == q) {
+                        memset(&r->hl[i], HL_STRING, 3);
+                        i += 3;
+                        in_string = 0;
+                        prev_sep = 1;
+                        continue;
+                    }
+                    i++;
+                    continue;
+                }
+                if (in_string == '`' && (flags & HL_BACKTICK_RAW)) {
+                    /* Go raw string: no escapes at all */
+                    r->hl[i] = HL_STRING;
+                    if (c == '`') in_string = 0;
+                    i++;
+                    prev_sep = 1;
+                    continue;
+                }
+                if (!in_string && (flags & HL_TRIPLE_QUOTES) &&
+                    (c == '"' || c == '\'') && i + 2 < r->rsize &&
+                    r->render[i + 1] == c && r->render[i + 2] == c) {
+                    in_string = (c == '"') ? OPEN_TRIPLE_DQ : OPEN_TRIPLE_SQ;
+                    memset(&r->hl[i], HL_STRING, 3);
+                    i += 3;
+                    continue;
+                }
+                if (!in_string && c == '`' &&
+                    (flags & (HL_BACKTICK_STRINGS | HL_BACKTICK_RAW))) {
+                    in_string = '`';
+                    r->hl[i] = HL_STRING;
+                    i++;
+                    continue;
+                }
                 if (in_string) {
                     r->hl[i] = HL_STRING;
                     if (c == '\\' && i + 1 < r->rsize) {
@@ -151,20 +195,6 @@ void editorUpdateSyntax(erow *row) {
         r->hl_open_comment = in_comment;
         r->hl_open_string = in_string;
         r = (changed && r->idx + 1 < CB->numrows) ? &CB->row[r->idx + 1] : NULL;
-    }
-}
-
-int editorSyntaxToColor(int hl) {
-    switch (hl) {
-        case HL_COMMENT:
-        case HL_MLCOMMENT: return 36;
-        case HL_KEYWORD1: return 33;
-        case HL_KEYWORD2: return 32;
-        case HL_STRING: return 35;
-        case HL_NUMBER: return 31;
-        case HL_MATCH: return 34;
-        case HL_MATCHALL: return 90;
-        default: return 37;
     }
 }
 

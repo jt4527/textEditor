@@ -25,6 +25,7 @@ static const char *help_text[] = {
     "  Ctrl-Backspace    delete the word before the cursor (also Alt-Backspace)",
     "  Ctrl-Delete       delete the word after the cursor",
     "  Ctrl-K            delete the line",
+    "  Ctrl-/            comment / uncomment the line or selection (also Alt-/)",
     "  Ctrl-D            duplicate the line",
     "  Alt-Up / Down     move the line up / down",
     "  Tab / Shift-Tab   indent / dedent (all selected lines)",
@@ -52,6 +53,8 @@ static const char *help_text[] = {
     "",
     "OPTIONS",
     "  Settings live in ~/.kilorc and ./.kilorc -- see kilorc.example.",
+    "  Colours: theme = default / night / paper / mono, and color-<part>",
+    "  to change one colour, e.g. color-comment = italic gray.",
     "  Unsaved changes are kept in .<name>.kilo-swap until you save, so",
     "  they can be recovered if kilo or the terminal is closed.",
 };

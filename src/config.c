@@ -16,6 +16,8 @@ void editorSetDefaults(void) {
     E.osc52 = 1;
     E.auto_pairs = 1;
     E.mouse = 1;
+    E.trim_ws = 0;
+    E.show_ws = 0;
 
     E.mode = MODE_NORMAL;
     E.buf = NULL;
@@ -104,6 +106,20 @@ static void editorConfigApply(char *line) {
     } else if (!strcmp(key, "mouse")) {
         b = editorConfigBool(val);
         if (b != -1) E.mouse = b;
+    } else if (!strcmp(key, "trim-trailing-whitespace")) {
+        b = editorConfigBool(val);
+        if (b != -1) E.trim_ws = b;
+    } else if (!strcmp(key, "show-whitespace")) {
+        b = editorConfigBool(val);
+        if (b != -1) E.show_ws = b;
+    } else if (!strcmp(key, "theme")) {
+        if (editorSetTheme(val) != 0)
+            editorSetStatusMessage(".kilorc: unknown theme \"%s\" "
+                                   "(themes: default, night, paper, mono)", val);
+    } else if (!strncmp(key, "color-", 6) || !strncmp(key, "colour-", 7)) {
+        const char *style = key + (key[5] == '-' ? 6 : 7);
+        if (editorSetStyleOverride(style, val) != 0)
+            editorSetStatusMessage(".kilorc: can't use %s = %s", key, val);
     }
     /* unknown options are silently ignored */
 }
@@ -130,4 +146,5 @@ void editorLoadConfig(void) {
     }
     /* a .kilorc in the current directory overrides the global one */
     editorLoadConfigFile(".kilorc");
+    editorApplyTheme();
 }

@@ -549,3 +549,174 @@ void editorDeleteWordForward(void) {
     editorRowSetText(row, t, row->size - n);
     free(t);
 }
+
+/*** whitespace ***/
+
+/* Remove spaces and tabs from the ends of all lines, as one undo step.
+   Returns the number of lines changed. */
+int editorTrimTrailingWhitespace(void) {
+    int changed = 0;
+    editorBeginTransaction(0, 0);
+    for (int y = 0; y < CB->numrows; y++) {
+        erow *row = &CB->row[y];
+        int len = row->size;
+        while (len > 0 && (row->chars[len - 1] == ' ' || row->chars[len - 1] == '\t'))
+            len--;
+        if (len == row->size) continue;
+        editorRowSetText(row, row->chars, len);
+        changed++;
+    }
+    if (CB->cy < CB->numrows && CB->cx > CB->row[CB->cy].size)
+        CB->cx = CB->row[CB->cy].size;
+    editorEndTransaction();
+    return changed;
+}
+
+/*** toggle comments (Ctrl-/) ***/
+
+static int editorIsBlankRow(erow *row) {
+    for (int i = 0; i < row->size; i++)
+        if (row->chars[i] != ' ' && row->chars[i] != '\t') return 0;
+    return 1;
+}
+
+static int editorIndentLen(erow *row) {
+    int i = 0;
+    while (i < row->size && (row->chars[i] == ' ' || row->chars[i] == '\t')) i++;
+    return i;
+}
+
+/* Length of the row without trailing blanks. */
+static int editorTrimmedLen(erow *row) {
+    int len = row->size;
+    while (len > 0 && (row->chars[len - 1] == ' ' || row->chars[len - 1] == '\t')) len--;
+    return len;
+}
+
+/* Is this (non-blank) row commented with open [... close]? */
+static int editorRowIsCommented(erow *row, const char *open, const char *close) {
+    int ind = editorIndentLen(row);
+    int ol = strlen(open);
+    if (row->size - ind < ol || strncmp(&row->chars[ind], open, ol) != 0) return 0;
+    if (!close) return 1;
+    int cl = strlen(close);
+    int end = editorTrimmedLen(row);
+    return end - ind >= ol + cl && strncmp(&row->chars[end - cl], close, cl) == 0;
+}
+
+/* Shift a cursor or selection-anchor column on a row where `n` bytes were
+   inserted at `at` (n > 0) or removed from [at, at - n) (n < 0). */
+static int editorShiftCol(int x, int at, int n) {
+    if (n > 0) return x >= at ? x + n : x;
+    int end = at - n;
+    if (x <= at) return x;
+    if (x >= end) return x + n;
+    return at;
+}
+
+/* Comment out the current line, or every line of the selection, using the
+   file type's line comment ("// ", "# ", ...), or wrapping each line in its
+   block comment ("<!-- ... -->") where there is no line comment. If all
+   the lines are commented already, uncomment them instead. Comment markers
+   line up at the smallest indentation of the lines. One undo step. */
+void editorToggleComment(void) {
+    struct editorSyntax *syn = CB->syntax;
+    const char *open = NULL, *close = NULL;
+    if (syn && syn->singleline_comment_start && syn->singleline_comment_start[0]) {
+        open = syn->singleline_comment_start;
+    } else if (syn && syn->multiline_comment_start && syn->multiline_comment_start[0] &&
+               syn->multiline_comment_end && syn->multiline_comment_end[0]) {
+        open = syn->multiline_comment_start;
+        close = syn->multiline_comment_end;
+    }
+    if (!open) {
+        if (syn)
+            editorSetStatusMessage("%s files have no comments", syn->filetype);
+        else
+            editorSetStatusMessage("Unknown file type: no comment marker to use");
+        return;
+    }
+
+    int y1 = CB->cy, y2 = CB->cy;
+    int sy1, sx1, sy2, sx2;
+    if (editorSelectionRange(&sy1, &sx1, &sy2, &sx2)) {
+        y1 = sy1;
+        y2 = sy2;
+        /* a selection ending at the start of a line doesn't include it */
+        if (y2 > y1 && sx2 == 0 && CB->cy < CB->numrows) y2--;
+    } else if (CB->cy >= CB->numrows) {
+        return; /* past the last line, nothing selected */
+    }
+
+    int all = 1, any = 0, minind = INT_MAX;
+    for (int y = y1; y <= y2; y++) {
+        erow *row = &CB->row[y];
+        if (editorIsBlankRow(row)) continue;
+        any = 1;
+        int ind = editorIndentLen(row);
+        if (ind < minind) minind = ind;
+        if (!editorRowIsCommented(row, open, close)) all = 0;
+    }
+    if (!any) return;
+
+    int ol = strlen(open), cl = close ? strlen(close) : 0;
+    editorBeginTransaction(0, 0);
+    for (int y = y1; y <= y2; y++) {
+        erow *row = &CB->row[y];
+        if (editorIsBlankRow(row)) continue;
+        char *t = malloc(row->size + ol + cl + 3);
+        int n = 0, at, delta;
+        if (all) {
+            /* remove "open " and " close" */
+            int ind = editorIndentLen(row);
+            int end = editorTrimmedLen(row);
+            int start = ind + ol;
+            if (start < end && row->chars[start] == ' ') start++;
+            int stop = end - cl;
+            if (close && stop > start && row->chars[stop - 1] == ' ') stop--;
+            if (stop < start) stop = start;
+            memcpy(t, row->chars, ind);
+            n = ind;
+            memcpy(t + n, &row->chars[start], stop - start);
+            n += stop - start;
+            memcpy(t + n, &row->chars[end], row->size - end);
+            n += row->size - end;
+            at = ind;
+            delta = -(start - ind);
+        } else {
+            /* insert "open " at the common indentation (and " close") */
+            at = minind;
+            memcpy(t, row->chars, at);
+            n = at;
+            memcpy(t + n, open, ol);
+            n += ol;
+            t[n++] = ' ';
+            if (close) {
+                int end = editorTrimmedLen(row);
+                memcpy(t + n, &row->chars[at], end - at);
+                n += end - at;
+                t[n++] = ' ';
+                memcpy(t + n, close, cl);
+                n += cl;
+                memcpy(t + n, &row->chars[end], row->size - end);
+                n += row->size - end;
+            } else {
+                memcpy(t + n, &row->chars[at], row->size - at);
+                n += row->size - at;
+            }
+            delta = ol + 1;
+        }
+        editorRowSetText(row, t, n);
+        free(t);
+        if (y == CB->cy) {
+            CB->cx = editorShiftCol(CB->cx, at, delta);
+            if (CB->cx > row->size) CB->cx = row->size;
+        }
+        if (CB->selecting && y == CB->sy) {
+            CB->sx = editorShiftCol(CB->sx, at, delta);
+            if (CB->sx > row->size) CB->sx = row->size;
+        }
+    }
+    editorEndTransaction();
+    editorSetStatusMessage(all ? "Uncommented" : "Commented");
+}

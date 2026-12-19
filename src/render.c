@@ -243,11 +243,14 @@ static void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filero
 
     /* line-number gutter */
     if (editor_gw > 0) {
-        char buf[40];
+        char buf[STYLE_LEN + 64];
         int n;
         if (seg == 0) {
-            n = snprintf(buf, sizeof(buf), "\x1b[90m%*d\x1b[39m ",
-                         editor_gw - 1, filerow + 1);
+            char seq[STYLE_LEN + 16];
+            editorStyleSeq(STYLE_LINENO, 0, seq, sizeof(seq));
+            char num[24];
+            snprintf(num, sizeof(num), "%*d", editor_gw - 1, filerow + 1);
+            n = snprintf(buf, sizeof(buf), "%s%s\x1b[0m ", seq, num);
         } else {
             n = snprintf(buf, sizeof(buf), "%*s", editor_gw, "");
         }
@@ -269,7 +272,37 @@ static void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filero
         if (match_row2 == filerow) m_rx2 = editorRowCxToRx(row, match_cx2);
     }
 
-    int current_color = -1;
+    /* show-whitespace: where tabs start, and where trailing blanks start */
+    unsigned char *tabstart = NULL;
+    int trail_rx = row->rsize;
+    if (E.show_ws) {
+        tabstart = calloc(row->rsize + 1, 1);
+        int col = 0, rx = 0;
+        for (int k = 0; k < row->size;) {
+            if (row->chars[k] == '\t') {
+                int n = E.tab_stop - (col % E.tab_stop);
+                tabstart[rx] = 1;
+                rx += n;
+                col += n;
+                k++;
+            } else {
+                int cp;
+                int l = utf8_decode(&row->chars[k], row->size - k, &cp);
+                rx += l;
+                col += utf8_width(cp);
+                k += l;
+            }
+        }
+        int last = row->size;
+        while (last > 0 && (row->chars[last - 1] == ' ' || row->chars[last - 1] == '\t'))
+            last--;
+        trail_rx = editorRowCxToRx(row, last);
+    }
+
+    /* Each character's look is a style (its highlight, the bracket/search
+       match, or whitespace) plus reverse video for selections and control
+       characters. Only emit an escape sequence when that changes. */
+    int current = -1;
     int j = rx0;
     while (j < rxend) {
         int cp;
@@ -280,47 +313,42 @@ static void editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filero
 
         int selected = has_sel && j >= sel1 && j < sel2;
         int match = j == m_rx1 || j == m_rx2;
+        int control = utf8_is_control(cp);
 
-        if (utf8_is_control(cp)) {
+        int style = match ? HL_MATCH : row->hl[j];
+        const char *glyph = &row->render[j];
+        int glen = l;
+        char sym;
+        if (control) {
             /* control characters and invalid bytes: inverse ^X or ? */
             unsigned char ch = (unsigned char)row->render[j];
-            char sym = (cp >= 0 && ch <= 26) ? '@' + ch : '?';
-            abAppend(ab, "\x1b[7m", 4);
-            abAppend(ab, &sym, 1);
-            abAppend(ab, "\x1b[m", 3);
-            if (current_color != -1) {
-                char buf[16];
-                int clen = snprintf(buf, sizeof(buf), "\x1b[%dm", current_color);
-                abAppend(ab, buf, clen);
+            sym = (cp >= 0 && ch <= 26) ? '@' + ch : '?';
+            glyph = &sym;
+            glen = 1;
+        } else if (E.show_ws && row->render[j] == ' ' && !match) {
+            if (tabstart[j]) {
+                glyph = "\xe2\x86\x92"; /* → */
+                glen = 3;
+                style = STYLE_WHITESPACE;
+            } else if (j >= trail_rx) {
+                glyph = "\xc2\xb7"; /* · */
+                glen = 2;
+                style = STYLE_WHITESPACE;
             }
-        } else if (selected) {
-            abAppend(ab, "\x1b[7m", 4);
-            abAppend(ab, &row->render[j], l);
-            abAppend(ab, "\x1b[m", 3);
-            if (current_color != -1) {
-                char buf[16];
-                int clen = snprintf(buf, sizeof(buf), "\x1b[%dm", current_color);
-                abAppend(ab, buf, clen);
-            }
-        } else {
-            int hl = row->hl[j];
-            int color = match ? editorSyntaxToColor(HL_MATCH)
-                              : (hl == HL_NORMAL ? -1 : editorSyntaxToColor(hl));
-            if (color != current_color) {
-                if (color == -1) {
-                    abAppend(ab, "\x1b[39m", 5);
-                } else {
-                    char buf[16];
-                    int clen = snprintf(buf, sizeof(buf), "\x1b[%dm", color);
-                    abAppend(ab, buf, clen);
-                }
-                current_color = color;
-            }
-            abAppend(ab, &row->render[j], l);
         }
+
+        int key = style | ((selected || control) ? 0x100 : 0);
+        if (key != current) {
+            char seq[STYLE_LEN + 16];
+            int n = editorStyleSeq(style, selected || control, seq, sizeof(seq));
+            abAppend(ab, seq, n);
+            current = key;
+        }
+        abAppend(ab, glyph, glen);
         j += l;
     }
-    abAppend(ab, "\x1b[39m", 5);
+    free(tabstart);
+    abAppend(ab, "\x1b[0m", 4);
 }
 
 static void editorDrawRows(struct abuf *ab) {

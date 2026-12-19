@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.2.0"
+#define KILO_VERSION "0.3.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -84,9 +84,26 @@ enum editorHighlight {
     HL_MATCHALL
 };
 
+/* Styles that are not syntax highlights, numbered after them so one table
+   (E.style, filled from the theme) covers everything that gets a colour. */
+enum editorStyleExtra {
+    STYLE_LINENO = HL_MATCHALL + 1,
+    STYLE_WHITESPACE,
+    STYLE_COUNT
+};
+#define STYLE_LEN 48  /* longest SGR parameter string for one style */
+
 #define HL_HIGHLIGHT_NUMBERS (1<<0)
 #define HL_HIGHLIGHT_STRINGS (1<<1)
 #define HL_CHAR_LITERALS     (1<<2) /* ' = char literal ('x') or lifetime ('a) */
+#define HL_TRIPLE_QUOTES     (1<<3) /* """...""" and '''...''' span lines (Python) */
+#define HL_BACKTICK_STRINGS  (1<<4) /* `...` spans lines, with escapes (JS) */
+#define HL_BACKTICK_RAW      (1<<5) /* `...` spans lines, no escapes (Go) */
+
+/* erow.hl_open_string values for triple-quoted strings (plain strings use
+   the quote character itself) */
+#define OPEN_TRIPLE_DQ (0x100 | '"')
+#define OPEN_TRIPLE_SQ (0x100 | '\'')
 
 enum editorWrap { WRAP_NONE = 0, WRAP_SOFT = 1, WRAP_HARD = 2 };
 enum editorMode { MODE_NORMAL = 0, MODE_INSERT = 1 };
@@ -192,6 +209,9 @@ struct editorConfig {
     int osc52;
     int auto_pairs;
     int mouse;
+    int trim_ws;      /* trim trailing whitespace when saving */
+    int show_ws;      /* draw tabs and trailing spaces visibly */
+    char style[STYLE_COUNT][STYLE_LEN]; /* SGR parameters per style */
     /* editor state */
     int mode;
     struct editorBuffer *buf;
@@ -260,7 +280,6 @@ void editorLoadConfig(void);
 
 /* syntax.c -- Syntax highlighting of rows */
 void editorUpdateSyntax(erow *row);
-int editorSyntaxToColor(int hl);
 void editorSelectSyntaxHighlight(void);
 
 /* utf8.c -- UTF-8 decoding and display widths */
@@ -324,6 +343,8 @@ void editorWordForward(void);
 void editorWordBack(void);
 void editorDeleteWordBack(void);
 void editorDeleteWordForward(void);
+int editorTrimTrailingWhitespace(void);
+void editorToggleComment(void);
 
 /* clipboard.c -- Selection, copy, cut and paste */
 int editorSelectionRange(int *sy1, int *sx1, int *sy2, int *sx2);
@@ -363,6 +384,13 @@ void editorRefreshScreen(void);
 void editorSetStatusMessage(const char *fmt, ...);
 void abAppend(struct abuf *ab, const char *s, int len);
 void abFree(struct abuf *ab);
+
+/* theme.c -- Colour themes: built-in palettes and colour values from .kilorc */
+int editorParseStyle(const char *value, char *out);
+int editorSetTheme(const char *name);
+int editorSetStyleOverride(const char *style, const char *value);
+void editorApplyTheme(void);
+int editorStyleSeq(int style, int reverse, char *buf, int size);
 
 /* help.c -- The F1 help screen: every key on one scrollable page */
 void editorDrawHelp(void);

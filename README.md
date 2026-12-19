@@ -59,6 +59,7 @@ the file that defines it; everything else is `static` to its file.
     recovery.c   recovery files for unsaved changes
     buffers.c    multiple buffers
     help.c       the F1 help screen
+    theme.c      colour themes and colour values from .kilorc
     syntax.c     syntax highlighting
     filetypes.c  the language table
     config.c     .kilorc options
@@ -89,6 +90,7 @@ Keys
     Ctrl-G        go to a specific line number
     Ctrl-Z        undo (u does the same in modal normal mode)
     Ctrl-R        redo
+    Ctrl-/        comment / uncomment the line or selection (also Alt-/)
     Ctrl-D        duplicate the current line
     Ctrl-K        delete the whole current line
     Alt-Up/Down   move the current line up/down one line
@@ -229,6 +231,16 @@ Editing behaviour
 * Soft indent: with `soft-tabs = yes` (the default) the Tab key inserts
   spaces up to the next tab stop, and Backspace removes up to a tab stop's
   worth of spaces when they are all spaces.
+* Comments: Ctrl-/ (or Alt-/) comments out the current line or every
+  selected line using the language's comment marker (`//`, `#`, `--`, ...),
+  lined up at the smallest indentation; for HTML, CSS and Markdown each line
+  is wrapped in `<!-- ... -->` or `/* ... */`. If all the lines are already
+  commented, it uncomments them instead. The selection is kept, so pressing
+  it again toggles back, and Ctrl-Z undoes it in one step.
+* Trailing whitespace: with `trim-trailing-whitespace = yes`, saving removes
+  spaces and tabs at the ends of lines (as an edit, so Ctrl-Z brings them
+  back). Leave it off for Markdown files that use two trailing spaces as a
+  line break.
 * Indent / dedent: select several lines and press Tab to indent them all one
   level, or Shift-Tab to dedent them all one level; with no selection
   Shift-Tab dedents the current line.
@@ -272,6 +284,30 @@ extension). See the `HLDB` array in `src/filetypes.c`. Adding a language is a ma
 adding an extension list, a keyword list (suffix a keyword with `|` to colour
 it as a "type") and comment delimiters to `HLDB`.
 
+Colour themes
+
+`theme = ...` in `.kilorc` picks one of:
+
+    default   the original 16 basic colours; works in every terminal
+    night     256 colours, for dark backgrounds
+    paper     256 colours, for light backgrounds
+    mono      no colours: bold, dim, italic and underline only
+
+Any part can be changed with `color-<part> = <style>`, where the parts are
+`text`, `comment`, `keyword`, `type`, `string`, `number`, `match` (the
+current search match and matching brackets), `search` (the other matches),
+`line-number` and `whitespace`. A style is any mix of:
+
+    a colour      black red green yellow blue magenta cyan white gray,
+                  bright-red etc., a 256-colour number (0-255), or #rrggbb
+    on <colour>   a background colour
+    bold dim italic underline reverse
+
+for example `color-comment = italic #7f848e` or `color-match = black on
+yellow`. `#rrggbb` needs a terminal with true colour (most modern ones;
+macOS Terminal.app is an exception), while numbers 0-255 work almost
+everywhere. Mistakes are reported in the message bar when kilo starts.
+
 Configuration
 -------------
 
@@ -291,6 +327,10 @@ See `kilorc.example` for a documented sample. Recognised keys:
     system-clipboard yes|no  OSC-52 clipboard sync on copy (default yes)
     auto-pairs yes|no   auto-close () [] {} and "" (default yes)
     mouse yes|no        click, drag-select and wheel-scroll (default yes)
+    theme NAME          default, night, paper or mono (see Colour themes)
+    color-PART STYLE    change one colour of the theme (see Colour themes)
+    show-whitespace yes|no   show tabs as → and trailing spaces as · (no)
+    trim-trailing-whitespace yes|no   strip spaces/tabs at line ends on save (no)
 
 Known limitations
 -----------------
@@ -300,9 +340,10 @@ Known limitations
   file on save, and discarded again if the source file is changed externally
   between sessions.
 * A string opened with `"` or `'` carries its highlighting onto following
-  lines until it is closed, but triple-quoted strings (Python `"""..."""`)
-  and JavaScript template literals (`` `...` ``) are not handled specially.
-  Rust distinguishes `'x'` char literals from `'a` lifetimes; the rarer
+  lines until it is closed. Python's `"""..."""` / `'''...'''`, JavaScript
+  and TypeScript template strings and Go raw strings (`` `...` ``) are
+  recognised as multi-line strings; the `${...}` inside a template string is
+  coloured as part of the string. Rust distinguishes `'x'` char literals from `'a` lifetimes; the rarer
   multi-character or unicode (`'\u{...}'`) char literals are not recognised.
 * The ncurses rewrite suggested by the guide was deliberately not done: the
   hand-written terminal layer is the heart of the tutorial, and the display
