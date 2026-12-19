@@ -1,0 +1,266 @@
+/* input.c -- Prompts, cursor movement and mouse handling */
+
+#include "kilo.h"
+
+/*** input ***/
+
+/* Called about ten times a second while waiting for a key. */
+void editorIdle(void) {
+    if (fatal_signal) editorHandleFatalSignal();
+    int redraw = sigwinch_pending;
+    if (!E.in_prompt && E.statusmsg[0] && time(NULL) - E.statusmsg_time >= 5) {
+        E.statusmsg[0] = '\0';
+        redraw = 1;
+    }
+    editorSwapTick();
+    if (redraw && E.screencols > 0) editorRefreshScreen();
+}
+
+/* Ask a one-key question. Returns the (lower-case) key pressed, which is
+   one of `choices`, or 0 if Esc was pressed. */
+int editorConfirm(const char *msg, const char *choices) {
+    E.in_prompt = 1;
+    int answer = 0;
+    while (1) {
+        editorSetStatusMessage("%s", msg);
+        editorRefreshScreen();
+        int c = editorReadKey();
+        if (c == '\x1b' || c == CTRL_KEY('c') || c == CTRL_KEY('q')) break;
+        if (c > 0 && c < 128) {
+            int lc = tolower(c);
+            if (strchr(choices, lc)) { answer = lc; break; }
+        }
+    }
+    E.in_prompt = 0;
+    editorSetStatusMessage("");
+    return answer;
+}
+
+/* Read a line of input in the message bar. `prompt` contains a %s where the
+   text typed so far goes. Returns the text (caller frees) or NULL on Esc.
+   An empty answer is only accepted if allow_empty is set. */
+char *editorPromptEx(char *prompt, void (*callback)(char *, int), int allow_empty) {
+    size_t bufsize = 128;
+    char *buf = malloc(bufsize);
+
+    size_t buflen = 0;
+    buf[0] = '\0';
+    E.in_prompt = 1;
+
+    while (1) {
+        editorSetStatusMessage(prompt, buf);
+        editorRefreshScreen();
+
+        int c = editorReadKey();
+        if (c == MOUSE_EVENT) continue;
+
+        if (c == PASTE_START) {
+            /* paste the first line of the pasted text into the prompt */
+            int plen;
+            char *p = editorReadPaste(&plen);
+            for (int i = 0; i < plen && p[i] != '\n'; i++) {
+                if ((unsigned char)p[i] < 32 && p[i] != '\t') continue;
+                if (buflen + 2 >= bufsize) {
+                    bufsize *= 2;
+                    buf = realloc(buf, bufsize);
+                }
+                buf[buflen++] = p[i];
+            }
+            buf[buflen] = '\0';
+            free(p);
+            c = 0;
+        } else if (c == DEL_KEY || c == CTRL_KEY('h') || c == BACKSPACE) {
+            /* remove one whole (possibly multi-byte) character */
+            while (buflen > 0 && utf8_is_cont(buf[buflen - 1])) buflen--;
+            if (buflen != 0) buflen--;
+            buf[buflen] = '\0';
+        } else if (c == '\x1b') {
+            editorSetStatusMessage("");
+            if (callback) callback(buf, c);
+            free(buf);
+            E.in_prompt = 0;
+            return NULL;
+        } else if (c == '\r') {
+            if (buflen != 0 || allow_empty) {
+                editorSetStatusMessage("");
+                if (callback) callback(buf, c);
+                E.in_prompt = 0;
+                return buf;
+            }
+        } else if (c >= 32 && c < 256 && c != 127) {
+            if (buflen + 2 >= bufsize) {
+                bufsize *= 2;
+                buf = realloc(buf, bufsize);
+            }
+            buf[buflen++] = c;
+            buf[buflen] = '\0';
+        }
+
+        if (callback) callback(buf, c);
+    }
+}
+
+char *editorPrompt(char *prompt, void (*callback)(char *, int)) {
+    return editorPromptEx(prompt, callback, 0);
+}
+
+void editorMoveCursor(int key) {
+    erow *row = (CB->cy >= CB->numrows) ? NULL : &CB->row[CB->cy];
+
+    switch (key) {
+        case ARROW_LEFT:
+            if (CB->cx != 0) {
+                CB->cx = row ? editorPrevCharStart(row, CB->cx) : 0;
+            } else if (CB->cy > 0) {
+                CB->cy--;
+                CB->cx = CB->row[CB->cy].size;
+            }
+            break;
+        case ARROW_RIGHT:
+            if (row && CB->cx < row->size) {
+                CB->cx += editorCharLen(row, CB->cx);
+            } else if (row && CB->cx == row->size) {
+                CB->cy++;
+                CB->cx = 0;
+            }
+            break;
+        case ARROW_UP:
+        case ARROW_DOWN: {
+            /* keep the same screen column, not the same byte offset */
+            int col = row ? editorRowCxToCol(row, CB->cx) : 0;
+            if (key == ARROW_UP && CB->cy != 0) CB->cy--;
+            else if (key == ARROW_DOWN && CB->cy < CB->numrows) CB->cy++;
+            else break;
+            row = (CB->cy >= CB->numrows) ? NULL : &CB->row[CB->cy];
+            CB->cx = row ? editorRowColToCx(row, col) : 0;
+            break;
+        }
+    }
+
+    row = (CB->cy >= CB->numrows) ? NULL : &CB->row[CB->cy];
+    int rowlen = row ? row->size : 0;
+    if (CB->cx > rowlen) {
+        CB->cx = rowlen;
+    }
+}
+
+/*** mouse ***/
+
+/* Map a cell of the text area to a position in the buffer. */
+static void editorScreenToPos(int sy, int sx, int *py, int *px) {
+    if (CB->numrows == 0) { *py = 0; *px = 0; return; }
+    int r = CB->rowoff, s = CB->segoff;
+    if (r >= CB->numrows) { r = CB->numrows - 1; s = 0; }
+    for (int i = 0; i < sy; i++) {
+        if (s + 1 < CB->row[r].nwrap) {
+            s++;
+        } else if (r + 1 < CB->numrows) {
+            r++;
+            s = 0;
+        } else {
+            /* below the last line: end of the file */
+            *py = r;
+            *px = CB->row[r].size;
+            return;
+        }
+    }
+    erow *row = &CB->row[r];
+    int col = sx - editor_gw;
+    if (col < 0) col = 0;
+    if (editor_wrap_cols > 0) {
+        int segstart = (row->wrap && s < row->nwrap) ? row->wrap[s] : 0;
+        int cx = editorRowColToCx(row, editorRenderCol(row, segstart) + col);
+        if (row->wrap && s + 1 < row->nwrap) {
+            /* clicked past the end of a wrapped segment: stay on it */
+            int segend = editorRowRxToCx(row, row->wrap[s + 1]);
+            if (cx >= segend) cx = editorPrevCharStart(row, segend);
+        }
+        *px = cx;
+    } else {
+        *px = editorRowColToCx(row, CB->coloff + col);
+    }
+    *py = r;
+}
+
+/* Scroll the view by `delta` display lines without moving past either end,
+   then pull the cursor back into view if it went off screen. */
+static void editorScrollView(int delta) {
+    if (CB->numrows == 0) return;
+    int top = editorVLine(CB->rowoff) +
+              ((CB->rowoff < CB->numrows) ? CB->segoff : 0);
+    int total = editorVLine(CB->numrows);
+    int maxtop = total - E.screenrows / 2;
+    if (maxtop < 0) maxtop = 0;
+    int want = top + delta;
+    if (want > maxtop) want = maxtop;
+    if (want < 0) want = 0;
+
+    int acc = 0, r = 0;
+    while (r < CB->numrows && want >= acc + CB->row[r].nwrap) {
+        acc += CB->row[r].nwrap;
+        r++;
+    }
+    CB->rowoff = r;
+    CB->segoff = (r < CB->numrows) ? want - acc : 0;
+
+    int cx = (CB->cy < CB->numrows) ? CB->cx : 0;
+    int crx = (CB->cy < CB->numrows) ? editorRowCxToRx(&CB->row[CB->cy], cx) : 0;
+    int cdy = editorVLine(CB->cy) +
+              ((CB->cy < CB->numrows) ? editorRowSegAt(&CB->row[CB->cy], crx) : 0);
+    if (cdy < want) {
+        editorScreenToPos(0, editor_gw, &CB->cy, &CB->cx);
+    } else if (cdy >= want + E.screenrows) {
+        editorScreenToPos(E.screenrows - 1, editor_gw, &CB->cy, &CB->cx);
+    }
+}
+
+void editorHandleMouse(void) {
+    static int dragging = 0;
+    static int anchor_y, anchor_x;
+
+    int b = mouse_button;
+
+    if (b & 64) { /* wheel: 64 up, 65 down */
+        if (!mouse_release) editorScrollView((b & 1) ? 3 : -3);
+        return;
+    }
+    if (mouse_y >= E.screenrows) { /* status or message bar */
+        if (mouse_release) dragging = 0;
+        return;
+    }
+
+    int y, x;
+    editorScreenToPos(mouse_y, mouse_x, &y, &x);
+    int button = b & 3;
+    int motion = b & 32;
+    int shift = b & 4;
+
+    if (mouse_release) {
+        dragging = 0;
+        return;
+    }
+    if (button != 0) return; /* only the left button does anything */
+
+    if (!motion) {
+        if (shift) {
+            /* shift-click extends the selection */
+            if (!CB->selecting) editorSetMark();
+        } else {
+            editorClearSelection();
+            dragging = 1;
+            anchor_y = y;
+            anchor_x = x;
+        }
+        CB->cy = y;
+        CB->cx = x;
+    } else if (dragging) {
+        if (!CB->selecting && (y != anchor_y || x != anchor_x)) {
+            CB->sy = anchor_y;
+            CB->sx = anchor_x;
+            CB->selecting = 1;
+            CB->sel_explicit = 0;
+        }
+        CB->cy = y;
+        CB->cx = x;
+    }
+}

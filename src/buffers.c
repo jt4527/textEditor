@@ -1,0 +1,55 @@
+/* buffers.c -- Multiple buffers */
+
+#include "kilo.h"
+
+/*** multiple buffers ***/
+
+void editorAddBuffer(char *filename) {
+    /* already open? just switch to it */
+    if (filename) {
+        char want[PATH_MAX], have[PATH_MAX];
+        int known = realpath(filename, want) != NULL;
+        for (int i = 0; i < E.numbuffers; i++) {
+            const char *f = E.buf[i].filename;
+            if (!f) continue;
+            if (!strcmp(f, filename) ||
+                (known && realpath(f, have) && !strcmp(want, have))) {
+                E.active = i;
+                editorSetStatusMessage("Already open as buffer %d", i + 1);
+                return;
+            }
+        }
+    }
+    E.buf = realloc(E.buf, sizeof(struct editorBuffer) * (E.numbuffers + 1));
+    E.numbuffers++;
+    E.active = E.numbuffers - 1;
+    memset(&E.buf[E.active], 0, sizeof(struct editorBuffer));
+
+    if (filename) editorOpen(filename);
+}
+
+void editorCloseBuffer(void) {
+    if (editorBufferDirty(CB)) {
+        editorSetStatusMessage("Buffer has unsaved changes -- save it first (Ctrl-S)");
+        return;
+    }
+
+    editorSwapRemove(CB);
+    for (int i = 0; i < CB->numrows; i++) editorFreeRow(&CB->row[i]);
+    free(CB->row);
+    free(CB->filename);
+    editorFreeBufferUndo(CB);
+
+    if (E.numbuffers == 1) {
+        memset(CB, 0, sizeof(struct editorBuffer));
+        editorSetStatusMessage("Buffer cleared");
+        return;
+    }
+
+    int idx = E.active;
+    memmove(&E.buf[idx], &E.buf[idx + 1],
+            sizeof(struct editorBuffer) * (E.numbuffers - idx - 1));
+    E.numbuffers--;
+    if (E.active >= E.numbuffers) E.active = E.numbuffers - 1;
+    editorSetStatusMessage("Closed buffer %d", idx + 1);
+}

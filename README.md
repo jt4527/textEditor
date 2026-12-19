@@ -28,6 +28,36 @@ keys, and check both what is drawn on screen and the files written to disk.
 They need Python 3 and `pyte` (`pip install pyte`). Run one group with e.g.
 `python3 tests/test_kilo.py paste`.
 
+Source layout
+-------------
+
+The editor started as the guide's single `kilo.c` and is now split by
+area. `src/kilo.h` holds the shared types (`erow`, `editorBuffer`,
+`editorConfig`) and lists every function other files may call, grouped by
+the file that defines it; everything else is `static` to its file.
+
+    main.c       start-up and the main loop
+    keys.c       what each key does (the big switch)
+    input.c      prompts, yes/no questions, cursor movement, mouse
+    modal.c      vi-style normal-mode commands
+    terminal.c   raw mode, decoding keys / mouse / paste, signals
+    render.c     screen layout, scrolling, drawing, status bar
+    row.c        a line of text: byte/render/column conversions, wrapping
+    utf8.c       UTF-8 decoding and character widths
+    edit.c       typing, newlines, indentation, line commands, word motions
+    clipboard.c  selection, copy, cut, paste
+    undo.c       undo/redo journal
+    history.c    undo history saved next to the file
+    search.c     incremental search, find and replace
+    fileio.c     opening and (crash-safe) saving
+    recovery.c   recovery files for unsaved changes
+    buffers.c    multiple buffers
+    syntax.c     syntax highlighting
+    filetypes.c  the language table
+    config.c     .kilorc options
+
+`make` compiles each file to `build/*.o` and only recompiles what changed.
+
 Install
 -------
 
@@ -213,7 +243,7 @@ Syntax highlighting
 Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
 Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby, Make and Fortran (detected by
 filename extension; `Makefile` / `GNUmakefile` are matched without an
-extension). See the `HLDB` array in `kilo.c`. Adding a language is a matter of
+extension). See the `HLDB` array in `src/filetypes.c`. Adding a language is a matter of
 adding an extension list, a keyword list (suffix a keyword with `|` to colour
 it as a "type") and comment delimiters to `HLDB`.
 

@@ -1,0 +1,357 @@
+/* kilo.h -- types, globals and functions shared between the source files.
+   Every source file includes this header and nothing else. */
+
+#ifndef KILO_H
+#define KILO_H
+
+/*** includes ***/
+
+#define _DEFAULT_SOURCE
+#define _BSD_SOURCE
+#define _GNU_SOURCE
+
+#include <ctype.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <locale.h>
+#include <stdio.h>
+#include <stdarg.h>
+#include <signal.h>
+#include <regex.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+#include <wchar.h>
+
+#ifdef __APPLE__
+#define st_mtim st_mtimespec
+#endif
+
+/*** defines ***/
+
+#define KILO_VERSION "0.1.0"
+
+#define CTRL_KEY(k) ((k) & 0x1f)
+#define META_KEY(k) ((k) + 0x2000)
+#define META_BASE 0x2000
+
+enum editorKey {
+    BACKSPACE = 127,
+    ARROW_LEFT = 1000,
+    ARROW_RIGHT,
+    ARROW_UP,
+    ARROW_DOWN,
+    DEL_KEY,
+    HOME_KEY,
+    END_KEY,
+    PAGE_UP,
+    PAGE_DOWN,
+    SHIFT_ARROW_LEFT = 1010,   /* ARROW_LEFT + 10 */
+    SHIFT_ARROW_RIGHT,
+    SHIFT_ARROW_UP,
+    SHIFT_ARROW_DOWN,
+    SHIFT_TAB,
+    ALT_ARROW_UP,
+    ALT_ARROW_DOWN,
+    PASTE_START,     /* bracketed paste: \x1b[200~ ... \x1b[201~ */
+    MOUSE_EVENT      /* SGR mouse report; details in mouse_* below */
+};
+
+enum editorHighlight {
+    HL_NORMAL = 0,
+    HL_COMMENT,
+    HL_MLCOMMENT,
+    HL_KEYWORD1,
+    HL_KEYWORD2,
+    HL_STRING,
+    HL_NUMBER,
+    HL_MATCH,
+    HL_MATCHALL
+};
+
+#define HL_HIGHLIGHT_NUMBERS (1<<0)
+#define HL_HIGHLIGHT_STRINGS (1<<1)
+#define HL_CHAR_LITERALS     (1<<2) /* ' = char literal ('x') or lifetime ('a) */
+
+enum editorWrap { WRAP_NONE = 0, WRAP_SOFT = 1, WRAP_HARD = 2 };
+enum editorMode { MODE_NORMAL = 0, MODE_INSERT = 1 };
+
+/*** data ***/
+
+struct editorSyntax {
+    char *filetype;
+    char **filematch;
+    char **keywords;
+    char *singleline_comment_start;
+    char *multiline_comment_start;
+    char *multiline_comment_end;
+    int flags;
+};
+
+/* Undo/redo: text changes are journalled as row-level operations, grouped
+   into transactions. One transaction is one undo step. */
+enum undoOp {
+    UNDO_REPLACE_ROW = 0,  /* row idx: text a became text b */
+    UNDO_INSERT_ROW,       /* row idx inserted, holding text b */
+    UNDO_DELETE_ROW        /* row idx deleted, it held text a */
+};
+
+struct undoRecord {
+    int op;
+    int idx;
+    char *a;
+    char *b;
+};
+
+struct undoTransaction {
+    struct undoRecord *records;
+    int nrecords, cap;
+    int cx, cy;    /* cursor before the change */
+    int ncx, ncy;  /* cursor after the change */
+    int typing;    /* plain typing run: later typing may continue it */
+    int committed; /* has already counted towards undo_seq once */
+};
+
+struct undoStack {
+    struct undoTransaction **items;
+    int count, cap;
+    long bytes;
+};
+
+typedef struct erow {
+    int idx;
+    int size;
+    int rsize;
+    char *chars;
+    char *render;
+    unsigned char *hl;
+    int hl_open_comment;
+    int hl_open_string; /* quote char of a string carried to the next row (0 = none) */
+    int nwrap;   /* number of display segments this row is split into */
+    int *wrap;   /* render offset at which each segment starts (NULL if wrap off) */
+} erow;
+
+/* Everything that is per-file lives here; the editor keeps a list of them. */
+struct editorBuffer {
+    char *filename;
+    int cx, cy, rx;
+    int rowoff, coloff, segoff; /* segoff: first visible segment of rowoff row */
+    int numrows;
+    erow *row;
+    struct editorSyntax *syntax;
+    struct undoStack undo;   /* committed transactions, newest last */
+    struct undoStack redo;   /* undone transactions, ready to redo */
+    int undo_seq;            /* number of committed transactions */
+    int save_seq;            /* undo_seq as of the last save/open */
+    int sx, sy;      /* selection anchor, in char coordinates */
+    int selecting;   /* a selection is active */
+    int sel_explicit; /* set with Ctrl-Space: plain arrows extend the selection */
+    /* how the file looked on disk, so saving writes it back the same way */
+    int crlf;          /* lines ended in \r\n */
+    int no_eol;        /* the last line had no trailing newline */
+    int have_stat;     /* disk_mtime/disk_size are valid */
+    struct timespec disk_mtime;
+    off_t disk_size;
+    /* recovery (swap) file bookkeeping */
+    long change_count; /* bumped on every edit, undo and redo */
+    long swap_count;   /* change_count when the swap file was last written */
+    time_t swap_time;
+};
+
+struct editorConfig {
+    int screencols, screenrows;
+    struct termios orig_termios;
+    /* options (settable from .kilorc) */
+    int tab_stop;
+    int quit_times;
+    int soft_tabs;
+    int auto_indent;
+    int line_numbers;
+    int wrap_mode;
+    int wrap_column;
+    int modal;
+    int osc52;
+    int auto_pairs;
+    int mouse;
+    /* editor state */
+    int mode;
+    struct editorBuffer *buf;
+    int numbuffers;
+    int active;
+    struct undoTransaction *txn;  /* transaction currently recording */
+    int in_undo;                  /* applying undo/redo: do not record */
+    int last_char;                /* previous key was a plain character */
+    char *clipboard;
+    int clipboard_len;
+    char statusmsg[256];
+    time_t statusmsg_time;
+    int in_prompt;                /* a prompt is reading keys: keep its text */
+};
+
+extern struct editorConfig E;
+
+/* Pointer to the buffer being edited. */
+#define CB (&E.buf[E.active])
+
+
+
+/*** globals defined in the .c files ***/
+
+extern struct editorSyntax HLDB[];
+extern const unsigned int HLDB_ENTRIES;
+/* terminal.c */
+extern int mouse_button;
+extern int mouse_x;
+extern int mouse_y;
+extern int mouse_release;
+extern volatile sig_atomic_t sigwinch_pending;
+extern volatile sig_atomic_t fatal_signal;
+/* render.c */
+extern int editor_gw;
+extern int editor_textcols;
+extern int editor_wrap_cols;
+
+/*** functions, by source file ***/
+
+/* terminal.c -- Raw mode, key and mouse decoding, bracketed paste, signals */
+void die(const char *s);
+void enableRawMode(void);
+int editorReadKey(void);
+int editorReadUtf8Rest(int lead, char *buf);
+char *editorReadPaste(int *len);
+int getWindowSize(int *rows, int *cols);
+void initSignalHandlers(void);
+void editorHandleFatalSignal(void);
+
+/* config.c -- Defaults and ~/.kilorc / ./.kilorc parsing */
+void editorSetDefaults(void);
+void editorLoadConfig(void);
+
+/* syntax.c -- Syntax highlighting of rows */
+void editorUpdateSyntax(erow *row);
+int editorSyntaxToColor(int hl);
+void editorSelectSyntaxHighlight(void);
+
+/* utf8.c -- UTF-8 decoding and display widths */
+int utf8_is_cont(int c);
+int utf8_decode(const char *s, int n, int *cp);
+int utf8_is_control(int cp);
+int utf8_width(int cp);
+int editorCharLen(erow *row, int at);
+int editorPrevCharStart(erow *row, int at);
+int editorSnapCx(erow *row, int cx);
+int editorStrWidth(const char *s, int len);
+int editorStrFit(const char *s, int len, int maxcols);
+
+/* row.c -- Rows: byte/render/column conversions, wrapping, row edits */
+int editorRowCxToRx(erow *row, int cx);
+int editorRowRxToCx(erow *row, int rx);
+int editorRenderCol(erow *row, int rx);
+int editorRowCxToCol(erow *row, int cx);
+int editorRowColToCx(erow *row, int col);
+void editorRowComputeWrap(erow *row);
+void editorUpdateRow(erow *row);
+void editorInsertRow(int at, char *s, size_t len);
+void editorFreeRow(erow *row);
+void editorDelRow(int at);
+void editorRowInsertChar(erow *row, int at, int c);
+void editorRowAppendString(erow *row, char *s, size_t len);
+void editorRowDelChar(erow *row, int at);
+void editorRowSetText(erow *row, const char *s, int len);
+void editorSplitRowAt(int at, int col);
+
+/* undo.c -- Undo/redo journal */
+void editorUndoFreeTransaction(struct undoTransaction *t);
+void editorFreeBufferUndo(struct editorBuffer *b);
+void editorUndoStackPush(struct undoStack *st, struct undoTransaction *t);
+char *editorUndoSnapRow(erow *row);
+void editorUndoPushRecord(int op, int idx, char *a, char *b);
+void editorUndoRecordRow(erow *row, char *oldtext);
+void editorBeginTransaction(int typing, int may_reuse);
+void editorEndTransaction(void);
+void editorRecomputeSyntaxAll(void);
+void editorUndo(void);
+void editorRedo(void);
+int editorBufferDirty(struct editorBuffer *b);
+
+/* history.c -- Persistent undo history (.<file>.kilo-history) */
+void editorSaveHistory(void);
+void editorLoadHistory(const char *filename);
+
+/* edit.c -- Editing operations: typing, newlines, indentation, line commands, word motions */
+void editorInsertCharRaw(int c);
+void editorInsertChar(int c);
+void editorInsertTab(void);
+void editorInsertNewline(void);
+void editorDelChar(void);
+void editorGoToLine(void);
+void editorDuplicateLine(void);
+void editorDeleteWholeLine(void);
+void editorIndentSelection(int dedent);
+void editorMoveLine(int dir);
+void editorWordForward(void);
+void editorWordBack(void);
+
+/* clipboard.c -- Selection, copy, cut and paste */
+int editorSelectionRange(int *sy1, int *sx1, int *sy2, int *sx2);
+int editorSelectionRxRange(erow *row, int filerow, int *rx1, int *rx2);
+void editorSetMark(void);
+void editorClearSelection(void);
+void editorDeleteSelection(void);
+void editorCopySelection(void);
+void editorInsertText(const char *text, int len);
+void editorCutSelection(void);
+void editorPaste(void);
+
+/* fileio.c -- Reading and writing files */
+char *editorRowsToString(int *buflen);
+char *editorBufferToFileString(struct editorBuffer *b, int *buflen);
+int editorWriteFileAtomic(const char *path, const char *buf, int len, mode_t newmode);
+void editorOpen(char *filename);
+void editorSave(void);
+
+/* recovery.c -- Recovery (swap) files for unsaved changes */
+void editorSwapRemove(struct editorBuffer *b);
+void editorSwapTick(void);
+void editorEmergencySave(void);
+void editorEmergencyReport(void);
+void editorCheckSwap(void);
+
+/* search.c -- Incremental search, and find & replace */
+void editorFind(void);
+void editorReplace(void);
+
+/* render.c -- Screen layout and drawing */
+void editorPrepareLayout(void);
+int editorVLine(int rowidx);
+int editorRowSegAt(erow *row, int rx);
+void editorScroll(void);
+void editorRefreshScreen(void);
+void editorSetStatusMessage(const char *fmt, ...);
+
+/* input.c -- Prompts, cursor movement and mouse handling */
+void editorIdle(void);
+int editorConfirm(const char *msg, const char *choices);
+char *editorPromptEx(char *prompt, void (*callback)(char *, int), int allow_empty);
+char *editorPrompt(char *prompt, void (*callback)(char *, int));
+void editorMoveCursor(int key);
+void editorHandleMouse(void);
+
+/* modal.c -- Modal (vi-style) normal-mode commands */
+void editorNormalCommand(int c);
+
+/* buffers.c -- Multiple buffers */
+void editorAddBuffer(char *filename);
+void editorCloseBuffer(void);
+
+/* keys.c -- Key dispatch: what each key does */
+void editorProcessKeypress(void);
+
+#endif /* KILO_H */

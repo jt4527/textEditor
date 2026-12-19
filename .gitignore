@@ -1,6 +1,7 @@
 # Compiled binaries
 /kilo
 /kilo-debug
+/build/
 
 # Persistent undo journals
 .*.kilo-history
