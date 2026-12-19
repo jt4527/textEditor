@@ -139,8 +139,7 @@ static void editorFindCallback(char *query, int key) {
         erow *er = &CB->row[mrow];
         CB->cy = mrow;
         CB->cx = editorRowRxToCx(er, rx0);
-        CB->rowoff = CB->numrows;
-        CB->segoff = 0;
+        E.scroll_center = 1; /* show it mid-screen if it is off screen */
     }
 }
 

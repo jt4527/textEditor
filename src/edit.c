@@ -243,9 +243,7 @@ void editorGoToLine(void) {
     if (n > CB->numrows) n = CB->numrows;
     CB->cy = n - 1;
     CB->cx = 0;
-    /* force a scroll so editorScroll() brings the line into view */
-    CB->rowoff = CB->numrows;
-    CB->segoff = 0;
+    E.scroll_center = 1; /* show it mid-screen if it is off screen */
     editorSetStatusMessage("Line %d", n);
 }
 
@@ -477,4 +475,77 @@ void editorWordBack(void) {
             }
         }
     }
+}
+
+/*** deleting by word (Ctrl-Backspace, Ctrl-Delete) ***/
+
+/* What kind of character is at chars[i]: 0 space, 1 word, 2 punctuation. */
+static int editorCharClass(erow *row, int i) {
+    int c = (unsigned char)row->chars[i];
+    if (c == ' ' || c == '\t') return 0;
+    return is_word_char(c) ? 1 : 2;
+}
+
+/* Delete the word before the cursor: any spaces just before it, then a run
+   of word characters (or of punctuation). At the start of a line this
+   joins the line with the one above, like Backspace. */
+void editorDeleteWordBack(void) {
+    if (CB->selecting) {
+        editorDeleteSelection();
+        return;
+    }
+    if (CB->cy >= CB->numrows || CB->cx == 0) {
+        editorDelChar();
+        return;
+    }
+    erow *row = &CB->row[CB->cy];
+    int start = CB->cx;
+    while (start > 0 && editorCharClass(row, start - 1) == 0) start--;
+    if (start > 0) {
+        int cls = editorCharClass(row, editorPrevCharStart(row, start));
+        while (start > 0) {
+            int p = editorPrevCharStart(row, start);
+            if (editorCharClass(row, p) != cls) break;
+            start = p;
+        }
+    }
+    int n = CB->cx - start;
+    char *t = malloc(row->size - n + 1);
+    memcpy(t, row->chars, start);
+    memcpy(t + start, row->chars + CB->cx, row->size - CB->cx);
+    editorRowSetText(row, t, row->size - n);
+    free(t);
+    CB->cx = start;
+}
+
+/* Delete the word after the cursor and the spaces following it (or just
+   the spaces, if the cursor is on some). At the end of a line this joins
+   the next line onto it, like Delete. */
+void editorDeleteWordForward(void) {
+    if (CB->selecting) {
+        editorDeleteSelection();
+        return;
+    }
+    if (CB->cy >= CB->numrows) return;
+    erow *row = &CB->row[CB->cy];
+    if (CB->cx >= row->size) {
+        if (CB->cy + 1 < CB->numrows) {
+            editorMoveCursor(ARROW_RIGHT);
+            editorDelChar();
+        }
+        return;
+    }
+    int end = CB->cx;
+    int cls = editorCharClass(row, end);
+    if (cls != 0) {
+        while (end < row->size && editorCharClass(row, end) == cls)
+            end += editorCharLen(row, end);
+    }
+    while (end < row->size && editorCharClass(row, end) == 0) end++;
+    int n = end - CB->cx;
+    char *t = malloc(row->size - n + 1);
+    memcpy(t, row->chars, CB->cx);
+    memcpy(t + CB->cx, row->chars + end, row->size - end);
+    editorRowSetText(row, t, row->size - n);
+    free(t);
 }

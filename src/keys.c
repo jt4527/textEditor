@@ -12,6 +12,11 @@ void editorProcessKeypress(void) {
     int normal_mode = E.modal && E.mode == MODE_NORMAL;
     int prev_was_char = E.last_char;
     E.last_char = 0;
+    /* Up/Down-type keys keep the column they are aiming for; anything else
+       forgets it */
+    int vertical = (c == ARROW_UP || c == ARROW_DOWN || c == SHIFT_ARROW_UP ||
+                    c == SHIFT_ARROW_DOWN || c == PAGE_UP || c == PAGE_DOWN ||
+                    (normal_mode && (c == 'j' || c == 'k')));
 
     switch (c) {
         case '\r':
@@ -137,7 +142,12 @@ void editorProcessKeypress(void) {
         case DEL_KEY:
             if (normal_mode) break;
             editorBeginTransaction(0, 0);
-            if (CB->selecting) {
+            if (c == CTRL_KEY('h') && E.orig_termios.c_cc[VERASE] != CTRL_KEY('h')) {
+                /* Most terminals send ^H for Ctrl-Backspace (and ^? for
+                   Backspace); if this terminal uses ^H for plain Backspace,
+                   the check above keeps it an ordinary Backspace. */
+                editorDeleteWordBack();
+            } else if (CB->selecting) {
                 editorDeleteSelection();
             } else {
                 if (c == DEL_KEY) editorMoveCursor(ARROW_RIGHT);
@@ -146,20 +156,46 @@ void editorProcessKeypress(void) {
             editorEndTransaction();
             break;
 
+        case CTRL_DEL:
+            if (normal_mode) break;
+            editorBeginTransaction(0, 0);
+            editorDeleteWordForward();
+            editorEndTransaction();
+            break;
+
+        case CTRL_ARROW_LEFT:
+        case CTRL_ARROW_RIGHT:
+            if (CB->selecting && !CB->sel_explicit) editorClearSelection();
+            if (c == CTRL_ARROW_LEFT) editorWordBack();
+            else editorWordForward();
+            break;
+
+        case CTRL_SHIFT_ARROW_LEFT:
+        case CTRL_SHIFT_ARROW_RIGHT:
+            if (!CB->selecting) editorSetMark();
+            if (c == CTRL_SHIFT_ARROW_LEFT) editorWordBack();
+            else editorWordForward();
+            break;
+
+        case CTRL_HOME:
+        case CTRL_END:
+            if (CB->selecting && !CB->sel_explicit) editorClearSelection();
+            if (c == CTRL_HOME || CB->numrows == 0) {
+                CB->cy = 0;
+                CB->cx = 0;
+            } else {
+                CB->cy = CB->numrows - 1;
+                CB->cx = CB->row[CB->cy].size;
+            }
+            break;
+
+        case F1_KEY:
+            editorShowHelp();
+            break;
+
         case PAGE_UP:
         case PAGE_DOWN:
-            editorClearSelection();
-            if (c == PAGE_UP) {
-                CB->cy = CB->rowoff;
-            } else {
-                CB->cy = CB->rowoff + E.screenrows - 1;
-                if (CB->cy > CB->numrows) CB->cy = CB->numrows;
-            }
-            {
-                int times = E.screenrows;
-                while (times--)
-                    editorMoveCursor(c == PAGE_UP ? ARROW_UP : ARROW_DOWN);
-            }
+            editorPageMove(c == PAGE_UP ? -1 : 1);
             break;
 
         case SHIFT_ARROW_LEFT:
@@ -230,6 +266,17 @@ void editorProcessKeypress(void) {
                 int k = c - META_BASE;
                 if (k == 'r' || k == 'R') {
                     editorReplace();
+                } else if (k == 127 && !normal_mode) {
+                    /* Alt-Backspace: delete a word, as in shells */
+                    editorBeginTransaction(0, 0);
+                    editorDeleteWordBack();
+                    editorEndTransaction();
+                } else if (k == 'b' || k == 'f') {
+                    /* Alt-b / Alt-f (what macOS terminals send for
+                       Option-Left / Option-Right): word left / right */
+                    if (CB->selecting && !CB->sel_explicit) editorClearSelection();
+                    if (k == 'b') editorWordBack();
+                    else editorWordForward();
                 } else if (k >= '1' && k <= '9') {
                     int n = k - '1';
                     if (n < E.numbuffers) {
@@ -262,5 +309,6 @@ void editorProcessKeypress(void) {
             break;
     }
 
+    if (!vertical) CB->want_valid = 0;
     quit_times = E.quit_times;
 }

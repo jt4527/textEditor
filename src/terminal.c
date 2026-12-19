@@ -145,7 +145,8 @@ int editorReadKey(void) {
                 if (final_byte == '~') {
                     switch (p1) {
                         case 1: case 7: return HOME_KEY;
-                        case 3: return DEL_KEY;
+                        case 3: return (p2 == 5) ? CTRL_DEL : DEL_KEY;
+                        case 11: return F1_KEY;
                         case 4: case 8: return END_KEY;
                         case 5: return PAGE_UP;
                         case 6: return PAGE_DOWN;
@@ -158,15 +159,24 @@ int editorReadKey(void) {
                     else if (final_byte == 'B') base = ARROW_DOWN;
                     else if (final_byte == 'C') base = ARROW_RIGHT;
                     if (p2 == 2) return base + 10; /* shifted arrow */
+                    /* Ctrl (5) or Ctrl+Shift (6) with left/right: by word */
+                    if ((p2 == 5 || p2 == 6) && (base == ARROW_LEFT || base == ARROW_RIGHT)) {
+                        if (p2 == 5)
+                            return base == ARROW_LEFT ? CTRL_ARROW_LEFT : CTRL_ARROW_RIGHT;
+                        return base == ARROW_LEFT ? CTRL_SHIFT_ARROW_LEFT
+                                                  : CTRL_SHIFT_ARROW_RIGHT;
+                    }
                     if (p2 == 3) {
                         if (base == ARROW_UP) return ALT_ARROW_UP;
                         if (base == ARROW_DOWN) return ALT_ARROW_DOWN;
                     }
                     return base;
                 } else if (final_byte == 'H') {
-                    return HOME_KEY;
+                    return (p2 == 5) ? CTRL_HOME : HOME_KEY;
                 } else if (final_byte == 'F') {
-                    return END_KEY;
+                    return (p2 == 5) ? CTRL_END : END_KEY;
+                } else if (final_byte == 'P' && p1 == 1) {
+                    return F1_KEY; /* \x1b[1;<mods>P */
                 }
                 return '\x1b';
             } else {
@@ -185,6 +195,7 @@ int editorReadKey(void) {
             switch (seq[1]) {
                 case 'H': return HOME_KEY;
                 case 'F': return END_KEY;
+                case 'P': return F1_KEY;
             }
         } else {
             /* Escape followed by another byte: treat it as Alt-<byte>. */

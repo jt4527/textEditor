@@ -13,14 +13,7 @@ static int match_row2, match_cx2;
 
 /*** append buffer ***/
 
-struct abuf {
-    char *b;
-    int len;
-};
-
-#define ABUF_INIT {NULL, 0}
-
-static void abAppend(struct abuf *ab, const char *s, int len) {
+void abAppend(struct abuf *ab, const char *s, int len) {
     char *newbuf = realloc(ab->b, ab->len + len);
 
     if (newbuf == NULL) return;
@@ -29,7 +22,7 @@ static void abAppend(struct abuf *ab, const char *s, int len) {
     ab->len += len;
 }
 
-static void abFree(struct abuf *ab) {
+void abFree(struct abuf *ab) {
     free(ab->b);
 }
 
@@ -126,9 +119,15 @@ void editorScroll(void) {
     int top = editorVLine(CB->rowoff) +
               ((CB->rowoff < CB->numrows) ? CB->segoff : 0);
 
+    int center = E.scroll_center;
+    E.scroll_center = 0;
     if (cdy < top || cdy >= top + E.screenrows) {
+        /* A jump (search, go to line) puts the target in the middle of the
+           screen so there is context above and below it; ordinary movement
+           just scrolls far enough to keep the cursor on screen. */
         int desired = cdy;
-        if (cdy >= top + E.screenrows) desired = cdy - E.screenrows + 1;
+        if (center) desired = cdy - E.screenrows / 2;
+        else if (cdy >= top + E.screenrows) desired = cdy - E.screenrows + 1;
         if (desired < 0) desired = 0;
 
         int acc = 0, r = 0;
@@ -401,7 +400,8 @@ static void editorDrawStatusBar(struct abuf *ab) {
     int namew = editorStrWidth(name, namelen);
     int room = cols - rlen - 1 - prew - postw;
     int show_right = 1;
-    if (room < 12) {
+    if (room < namew && room < 12) {
+        /* not even a shortened name would fit: give the name the room */
         show_right = 0;
         room = cols - prew - postw;
     }
@@ -458,6 +458,10 @@ void editorRefreshScreen(void) {
             E.screenrows -= 2;
             if (E.screenrows < 0) E.screenrows = 0;
         }
+    }
+    if (E.help_open) {
+        editorDrawHelp();
+        return;
     }
     editorPrepareLayout();
     editorScroll();

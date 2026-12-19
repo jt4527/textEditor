@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.1.0"
+#define KILO_VERSION "0.2.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -61,7 +61,15 @@ enum editorKey {
     ALT_ARROW_UP,
     ALT_ARROW_DOWN,
     PASTE_START,     /* bracketed paste: \x1b[200~ ... \x1b[201~ */
-    MOUSE_EVENT      /* SGR mouse report; details in mouse_* below */
+    MOUSE_EVENT,     /* SGR mouse report; details in mouse_* below */
+    CTRL_ARROW_LEFT, /* word left / right */
+    CTRL_ARROW_RIGHT,
+    CTRL_SHIFT_ARROW_LEFT,  /* select a word left / right */
+    CTRL_SHIFT_ARROW_RIGHT,
+    CTRL_HOME,       /* start / end of the file */
+    CTRL_END,
+    CTRL_DEL,        /* delete the word after the cursor */
+    F1_KEY           /* help */
 };
 
 enum editorHighlight {
@@ -153,6 +161,10 @@ struct editorBuffer {
     int sx, sy;      /* selection anchor, in char coordinates */
     int selecting;   /* a selection is active */
     int sel_explicit; /* set with Ctrl-Space: plain arrows extend the selection */
+    /* Up/Down aim for this screen column (within a wrapped segment), so
+       passing through a short line doesn't lose the cursor's column */
+    int want_col;
+    int want_valid;
     /* how the file looked on disk, so saving writes it back the same way */
     int crlf;          /* lines ended in \r\n */
     int no_eol;        /* the last line had no trailing newline */
@@ -193,6 +205,9 @@ struct editorConfig {
     char statusmsg[256];
     time_t statusmsg_time;
     int in_prompt;                /* a prompt is reading keys: keep its text */
+    int scroll_center;            /* next scroll: centre the cursor if off screen */
+    int help_open;                /* the F1 help screen is showing */
+    int help_off;                 /* its scroll position */
 };
 
 extern struct editorConfig E;
@@ -201,6 +216,15 @@ extern struct editorConfig E;
 #define CB (&E.buf[E.active])
 
 
+
+/* A growable output buffer: a whole screen is built up in one and written
+   with a single write(), so the terminal never shows a half-drawn frame. */
+struct abuf {
+    char *b;
+    int len;
+};
+
+#define ABUF_INIT {NULL, 0}
 
 /*** globals defined in the .c files ***/
 
@@ -298,6 +322,8 @@ void editorIndentSelection(int dedent);
 void editorMoveLine(int dir);
 void editorWordForward(void);
 void editorWordBack(void);
+void editorDeleteWordBack(void);
+void editorDeleteWordForward(void);
 
 /* clipboard.c -- Selection, copy, cut and paste */
 int editorSelectionRange(int *sy1, int *sx1, int *sy2, int *sx2);
@@ -335,6 +361,12 @@ int editorRowSegAt(erow *row, int rx);
 void editorScroll(void);
 void editorRefreshScreen(void);
 void editorSetStatusMessage(const char *fmt, ...);
+void abAppend(struct abuf *ab, const char *s, int len);
+void abFree(struct abuf *ab);
+
+/* help.c -- The F1 help screen: every key on one scrollable page */
+void editorDrawHelp(void);
+void editorShowHelp(void);
 
 /* input.c -- Prompts, cursor movement and mouse handling */
 void editorIdle(void);
@@ -342,6 +374,7 @@ int editorConfirm(const char *msg, const char *choices);
 char *editorPromptEx(char *prompt, void (*callback)(char *, int), int allow_empty);
 char *editorPrompt(char *prompt, void (*callback)(char *, int));
 void editorMoveCursor(int key);
+void editorPageMove(int dir);
 void editorHandleMouse(void);
 
 /* modal.c -- Modal (vi-style) normal-mode commands */

@@ -50,14 +50,14 @@ def utf8_cursor_moves_by_character_and_column(d):
         k.keys(k.DOWN)
         assert k.cursor() == (1, 13), k.cursor()        # end of "line2 short"
         k.keys(k.DOWN)
-        assert k.cursor() == (2, 12), k.cursor()        # snapped to a wide char
-        k.keys(k.LEFT, k.LEFT, k.BS)
-        assert k.lines()[2] == "3 日本日本語", k.lines()[2]
+        assert k.cursor() == (2, 14), k.cursor()        # back towards column 24
+        k.keys(k.LEFT, k.LEFT, k.BS)                    # LEFT steps a wide char
+        assert k.lines()[2] == "3 日本語本語", k.lines()[2]
         k.send("é€😀")
-        assert k.lines()[2] == "3 日本é€😀日本語"
-        assert k.cursor() == (2, 10), k.cursor()
+        assert k.lines()[2] == "3 日本語é€😀本語"
+        assert k.cursor() == (2, 12), k.cursor()
         k.send(k.CTRL("s"))
-    assert read(d, "a.txt").splitlines()[2] == "日本é€😀日本語"
+    assert read(d, "a.txt").splitlines()[2] == "日本語é€😀本語"
 
 
 @test
@@ -308,6 +308,134 @@ def quitting_on_purpose_removes_the_recovery_file(d):
     assert read(d, "q.txt") == "x\n"
 
 
+# ------------------------------------------------------------- movement ---
+
+CTRL_LEFT, CTRL_RIGHT = "\x1b[1;5D", "\x1b[1;5C"
+CTRL_SHIFT_RIGHT = "\x1b[1;6C"
+CTRL_HOME, CTRL_END = "\x1b[1;5H", "\x1b[1;5F"
+CTRL_DEL = "\x1b[3;5~"
+CTRL_BS = "\x08"          # what most terminals send for Ctrl-Backspace
+ALT_BS = "\x1b\x7f"
+F1 = "\x1bOP"
+
+
+@test
+def word_movement_and_deletion(d):
+    write(d, "w.txt", "foo bar_baz, qux\nsecond line\n")
+    with Kilo(["w.txt"], cwd=d) as k:
+        k.send(CTRL_RIGHT)
+        assert k.cursor() == (0, 2 + 4), k.cursor()          # start of bar_baz
+        k.send(CTRL_RIGHT)
+        assert k.cursor() == (0, 2 + 13), k.cursor()         # start of qux
+        k.send(CTRL_LEFT)
+        assert k.cursor() == (0, 2 + 4), k.cursor()
+        k.send(k.END)
+        k.send(CTRL_BS)                                      # deletes "qux"
+        assert k.lines()[0] == "1 foo bar_baz,", k.lines()[0]
+        k.send(CTRL_BS)                                      # ", " then ...
+        assert k.lines()[0] == "1 foo bar_baz", k.lines()[0]
+        k.send(ALT_BS)                                       # "bar_baz"
+        assert k.lines()[0] == "1 foo", k.lines()[0]
+        k.send(k.HOME)
+        k.send(CTRL_DEL)                                     # "foo "
+        assert k.lines()[0] == "1", k.lines()[0]
+        k.send(CTRL_DEL)                                     # joins the next line
+        assert k.lines()[0] == "1 second line", k.lines()[0]
+        k.send(k.CTRL("z"))
+        k.send(CTRL_END)
+        assert k.lines()[-2].endswith("2/2 | col 12"), k.lines()[-2]
+        k.send(CTRL_HOME)
+        assert k.cursor() == (0, 2)
+
+
+@test
+def ctrl_shift_arrows_select_words(d):
+    write(d, "s.txt", "alpha beta gamma\n")
+    with Kilo(["s.txt"], cwd=d) as k:
+        k.send(CTRL_SHIFT_RIGHT)
+        k.send(CTRL_SHIFT_RIGHT)
+        k.send(k.CTRL("x"))
+        assert k.lines()[0] == "1 gamma", k.lines()[0]
+
+
+@test
+def up_down_remember_the_column(d):
+    write(d, "c.txt", "0123456789abc\nxy\n\n0123456789abc\n")
+    with Kilo(["c.txt"], cwd=d) as k:
+        for _ in range(10):
+            k.send(k.RIGHT, wait=0.03)
+        k.keys(k.DOWN, k.DOWN, k.DOWN)        # through "xy" and an empty line
+        assert k.cursor() == (3, 2 + 10), k.cursor()
+        k.keys(k.UP, k.UP, k.UP)
+        assert k.cursor() == (0, 2 + 10), k.cursor()
+        k.keys(k.DOWN, k.LEFT, k.DOWN, k.DOWN)  # a sideways move resets it
+        assert k.cursor() == (3, 2 + 1), k.cursor()
+
+
+@test
+def up_down_move_by_screen_line_when_wrapped(d):
+    write(d, ".kilorc", "wrap-column = 20\n")
+    write(d, "l.txt", "x" * 50 + "\nshort\n")
+    with Kilo(["l.txt"], cwd=d, cols=50, rows=8) as k:
+        k.keys(k.RIGHT, k.RIGHT, k.RIGHT)
+        k.keys(k.DOWN)
+        assert k.cursor() == (1, 2 + 3), k.cursor()   # same line, 2nd segment
+        assert "1/2" in k.lines()[-2]
+        k.keys(k.DOWN)
+        assert k.cursor() == (2, 2 + 3), k.cursor()   # 3rd segment
+        k.keys(k.DOWN)
+        assert "2/2" in k.lines()[-2] and k.cursor() == (3, 2 + 3)
+        k.keys(k.UP)
+        assert k.cursor() == (2, 2 + 3) and "1/2" in k.lines()[-2]
+
+
+@test
+def page_down_keeps_the_cursor_in_place_on_screen(d):
+    write(d, "p.txt", "".join("line %d\n" % i for i in range(1, 101)))
+    with Kilo(["p.txt"], cwd=d, cols=40, rows=12) as k:     # 10 text rows
+        k.keys(k.DOWN, k.DOWN)
+        k.send("\x1b[6~")
+        assert k.cursor()[0] == 2, k.cursor()
+        assert "12/100" in k.lines()[-2], k.lines()[-2]
+        k.send("\x1b[5~")
+        assert "3/100" in k.lines()[-2] and k.cursor()[0] == 2
+
+
+@test
+def search_and_goto_show_the_target_mid_screen(d):
+    write(d, "s.txt", "".join("line %d\n" % i for i in range(1, 101)))
+    with Kilo(["s.txt"], cwd=d, cols=40, rows=12) as k:
+        k.send(k.CTRL("f"))
+        k.send("line 5$\r")                      # already on screen: no scroll
+        assert k.lines()[0] == "  1 line 1", k.lines()[0]
+        k.send(k.CTRL("f"))
+        k.send("line 60$\r")
+        assert "60/100" in k.lines()[-2]
+        assert k.cursor()[0] == 5, k.cursor()     # middle of 10 rows
+        k.send(k.CTRL("g"))
+        k.send("90\r")
+        assert k.cursor()[0] == 5, k.cursor()
+
+
+@test
+def help_screen_opens_scrolls_and_closes(d):
+    write(d, "h.txt", "text\n")
+    with Kilo(["h.txt"], cwd=d, cols=80, rows=12) as k:
+        assert "F1 = all keys" in k.lines()[-1]
+        k.send(F1)
+        assert "-- keys" in k.lines()[0], k.lines()[0]
+        assert k.lines()[1] == "FILES", k.lines()[1]
+        k.send("\x1b[6~")
+        assert k.lines()[1] != "FILES"
+        k.resize(60, 20)
+        k.pump(0.4)
+        assert "-- keys" in k.lines()[0] and len(k.lines()) == 20
+        k.send("x")                               # closes; not typed
+        assert k.lines()[0] == "1 text", k.lines()[0]
+        k.send(k.CTRL("s"))
+    assert read(d, "h.txt") == "text\n"
+
+
 # ---------------------------------------------------------- robustness ---
 
 @test
@@ -321,7 +449,9 @@ def random_keys_do_not_crash(d):
             "\x1b[1;3A", "\x1b[1;3B", "\x1b[Z", "\x1a", "\x12", "\x04",
             "\x0b", "\x03", "\x18", "\x16", "\x00", "\x1b",
             "\x1b[200~x\r\n\ty日\x1b[201~", "\x1b[<0;5;3M", "\x1b[<0;5;3m",
-            "\x1b[<65;5;3M", "\x1b[<64;5;3M", "\x1b[<32;9;4M"]
+            "\x1b[<65;5;3M", "\x1b[<64;5;3M", "\x1b[<32;9;4M",
+            CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
+            CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005)

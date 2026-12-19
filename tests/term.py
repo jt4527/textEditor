@@ -50,7 +50,7 @@ class Kilo:
             os.execve(KILO, [KILO] + self.args, self.env)
         self.pid, self.fd = pid, fd
         self.resize(self.cols, self.rows, signal_child=False)
-        self.pump(0.4)
+        self.pump(0.2, expect=True)
         return self
 
     def __exit__(self, *exc):
@@ -78,13 +78,25 @@ class Kilo:
         if signal_child:
             os.kill(self.pid, signal.SIGWINCH)
 
-    def pump(self, wait=0.15):
-        end = time.time() + wait
+    # Every key makes kilo redraw, so after sending keys we wait until it has
+    # answered and then gone quiet, instead of for a fixed time. That keeps
+    # the tests reliable on slow machines (CI, sanitizer builds).
+    QUIET = 0.06          # this long without output = done drawing
+    PATIENCE = 5.0        # give up waiting for any answer after this long
+
+    def pump(self, wait=0.15, expect=False):
+        start = time.time()
+        last = None       # time of the last output seen
         while True:
-            left = end - time.time()
-            if left <= 0:
+            now = time.time()
+            if now - start >= max(wait, self.PATIENCE):
                 break
-            r, _, _ = select.select([self.fd], [], [], left)
+            if now - start >= wait:
+                if last is not None and now - last >= self.QUIET:
+                    break
+                if last is None and not expect:
+                    break
+            r, _, _ = select.select([self.fd], [], [], 0.01)
             if not r:
                 continue
             try:
@@ -93,19 +105,20 @@ class Kilo:
                 break
             if not data:
                 break
+            last = time.time()
             self.raw += data
             # answer cursor-position queries like a real terminal would
             if b"\x1b[6n" in data:
                 os.write(self.fd, b"\x1b[%d;%dR" % (self.rows, self.cols))
             self.stream.feed(data)
 
-    def send(self, s, wait=0.15):
+    def send(self, s, wait=0.05):
         if isinstance(s, str):
             s = s.encode()
         os.write(self.fd, s)
-        self.pump(wait)
+        self.pump(wait, expect=True)
 
-    def keys(self, *seq, wait=0.12):
+    def keys(self, *seq, wait=0.05):
         for s in seq:
             self.send(s, wait)
 

@@ -126,14 +126,58 @@ void editorMoveCursor(int key) {
             break;
         case ARROW_UP:
         case ARROW_DOWN: {
-            /* keep the same screen column, not the same byte offset */
-            int col = row ? editorRowCxToCol(row, CB->cx) : 0;
-            if (key == ARROW_UP && CB->cy != 0) CB->cy--;
-            else if (key == ARROW_DOWN && CB->cy < CB->numrows) CB->cy++;
-            else break;
-            row = (CB->cy >= CB->numrows) ? NULL : &CB->row[CB->cy];
-            CB->cx = row ? editorRowColToCx(row, col) : 0;
-            break;
+            /* Move one line on screen: with soft wrap that can be the next
+               segment of the same long line. Aim for the column the cursor
+               had when vertical movement started (want_col), measured from
+               the start of the segment. */
+            int seg = 0, col = 0;
+            if (row) {
+                int rx = editorRowCxToRx(row, CB->cx);
+                seg = editorRowSegAt(row, rx);
+                int segstart = (row->wrap && seg < row->nwrap) ? row->wrap[seg] : 0;
+                col = editorRenderCol(row, rx) - editorRenderCol(row, segstart);
+            }
+            if (!CB->want_valid) {
+                CB->want_col = col;
+                CB->want_valid = 1;
+            }
+
+            int ty = CB->cy, tseg;
+            if (key == ARROW_DOWN) {
+                if (row && seg + 1 < row->nwrap) {
+                    tseg = seg + 1;
+                } else if (CB->cy < CB->numrows) {
+                    ty = CB->cy + 1;
+                    tseg = 0;
+                } else {
+                    break;
+                }
+            } else {
+                if (row && seg > 0) {
+                    tseg = seg - 1;
+                } else if (CB->cy > 0) {
+                    ty = CB->cy - 1;
+                    tseg = CB->row[ty].nwrap - 1;
+                } else {
+                    break;
+                }
+            }
+
+            CB->cy = ty;
+            if (ty >= CB->numrows) {
+                CB->cx = 0;
+                break;
+            }
+            erow *t = &CB->row[ty];
+            int segstart = (t->wrap && tseg < t->nwrap) ? t->wrap[tseg] : 0;
+            int cx = editorRowColToCx(t, editorRenderCol(t, segstart) + CB->want_col);
+            if (t->wrap && tseg + 1 < t->nwrap) {
+                /* stay on this segment rather than spilling onto the next */
+                int segend = editorRowRxToCx(t, t->wrap[tseg + 1]);
+                if (cx >= segend) cx = editorPrevCharStart(t, segend);
+            }
+            CB->cx = cx;
+            return;
         }
     }
 
@@ -142,6 +186,18 @@ void editorMoveCursor(int key) {
     if (CB->cx > rowlen) {
         CB->cx = rowlen;
     }
+}
+
+/* Page Up (dir < 0) / Page Down: move the cursor a screenful of lines and
+   scroll the view by the same amount, so the cursor keeps its place on the
+   screen. */
+static void editorScrollView(int delta);
+
+void editorPageMove(int dir) {
+    editorClearSelection();
+    int n = E.screenrows > 1 ? E.screenrows - 1 : 1;
+    for (int i = 0; i < n; i++) editorMoveCursor(dir < 0 ? ARROW_UP : ARROW_DOWN);
+    editorScrollView(dir < 0 ? -n : n);
 }
 
 /*** mouse ***/

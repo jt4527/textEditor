@@ -37,10 +37,10 @@ int main(int argc, char *argv[]) {
         /* keep a message from opening the files (e.g. a restore) */
     } else if (E.modal) {
         editorSetStatusMessage(
-            "HELP: i/Esc = modes | / = find | Ctrl-S = save | Ctrl-Q = quit");
+            "HELP: F1 = all keys | i/Esc = modes | Ctrl-S = save | Ctrl-Q = quit");
     } else {
         editorSetStatusMessage(
-            "HELP: Ctrl-S = save | Ctrl-Q = quit | Ctrl-F = find | Ctrl-\\ = replace");
+            "HELP: F1 = all keys | Ctrl-S = save | Ctrl-Q = quit | Ctrl-F = find");
     }
 
     while (1) {

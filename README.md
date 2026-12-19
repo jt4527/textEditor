@@ -1,6 +1,8 @@
 kilo -- an extended text editor
 ===============================
 
+[![tests](https://github.com/jt4527/textEditor/actions/workflows/test.yml/badge.svg)](https://github.com/jt4527/textEditor/actions/workflows/test.yml)
+
 This started as the editor from the "Build Your Own Text Editor" tutorial
 (snaptoken), finished as in the guide, then extended with most of the
 features the author suggested at the end of the guide. The original,
@@ -28,6 +30,10 @@ keys, and check both what is drawn on screen and the files written to disk.
 They need Python 3 and `pyte` (`pip install pyte`). Run one group with e.g.
 `python3 tests/test_kilo.py paste`.
 
+GitHub runs both test targets, built with GCC and with Clang (warnings
+count as errors), on every push and pull request; see
+`.github/workflows/test.yml` and the badge above.
+
 Source layout
 -------------
 
@@ -52,6 +58,7 @@ the file that defines it; everything else is `static` to its file.
     fileio.c     opening and (crash-safe) saving
     recovery.c   recovery files for unsaved changes
     buffers.c    multiple buffers
+    help.c       the F1 help screen
     syntax.c     syntax highlighting
     filetypes.c  the language table
     config.c     .kilorc options
@@ -73,6 +80,8 @@ stages the file under an alternate root instead, for packaging.
 Keys
 ----
 
+    F1            help: every key on one page
+
     Ctrl-S        save (prompts for a name for unnamed buffers)
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
     Ctrl-F        incremental search -- regex-aware (arrows move between matches)
@@ -85,10 +94,26 @@ Keys
     Alt-Up/Down   move the current line up/down one line
     Arrows, Home, End, PgUp/PgDn, Backspace, Del, Enter
 
+Moving and deleting by word
+
+    Ctrl-Left/Right    previous / next word (Alt-b / Alt-f, which macOS
+                       terminals send for Option-Left/Right, do the same)
+    Ctrl-Backspace     delete the word before the cursor (also Alt-Backspace)
+    Ctrl-Delete        delete the word after the cursor
+    Ctrl-Home/End      start / end of the file
+
+Up and Down remember the column you started from, so moving through a
+short or empty line doesn't pull the cursor to the left for good. With soft
+wrap they move one line on screen, so they step through a long wrapped
+line instead of jumping over it. PgUp/PgDn move a screenful and keep the
+cursor at the same place on the screen. Search and Ctrl-G show their
+target in the middle of the screen when it was off screen.
+
 Selection and clipboard
 
     Ctrl-Space    set the mark; plain arrows then extend the selection
     Shift-arrows  select without the mark (plain arrows collapse this kind)
+    Ctrl-Shift-Left/Right  select a word at a time
     Ctrl-C        copy the selection (Esc clears a selection)
     Ctrl-X        cut the selection
     Ctrl-V        paste; typing/Enter/Backspace over a selection replaces it

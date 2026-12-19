@@ -1,0 +1,41 @@
+# Build kilo and run the end-to-end tests on every push and pull request,
+# with both GCC and Clang, normally and under AddressSanitizer/UBSan.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    env:
+      CC: ${{ matrix.cc }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the test dependency
+        run: pip install pyte
+
+      - name: Clang's sanitizer runtime
+        if: matrix.cc == 'clang'
+        run: |
+          v=$(clang -dumpversion | cut -d. -f1)
+          (sudo apt-get update -q && sudo apt-get install -y "libclang-rt-$v-dev") || true
+
+      - name: Build (warnings are errors)
+        run: make CFLAGS="-O2 -Werror"
+
+      - name: Tests
+        run: make test
+
+      - name: Tests under AddressSanitizer and UBSan
+        run: make test-debug
