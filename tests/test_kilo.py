@@ -531,7 +531,7 @@ LANGUAGES = [
     ("a.yaml", "true", "#"), ("a.toml", "false", "#"), ("Dockerfile", "FROM", "#"),
     ("a.pl", "sub", "#"), ("a.R", "function", "#"), ("a.zig", "const", "//"),
     ("a.hs", "module", "--"), ("a.scala", "def", "//"), ("a.dart", "class", "//"),
-    ("a.ex", "defmodule", "#"),
+    ("a.ex", "defmodule", "#"), ("a.cob", "MOVE", "*>"),
 ]
 
 
@@ -562,6 +562,42 @@ def language_detection_details(d):
         assert fg(k, 0, 2) == "brown"                        # SQL in capitals
         k.send("\x1b4")
         assert fg(k, 0, 2) == "green"                        # a Java type
+
+
+@test
+def cobol_fixed_and_free_format(d):
+    write(d, "HELLO.CBL",
+          "000100 IDENTIFICATION DIVISION.\n"
+          "000200* A FIXED-FORMAT COMMENT LINE\n"
+          "000300 WORKING-STORAGE SECTION.\n"
+          "000400 01  MY-DATA        PIC X(20) VALUE 'Hi'.\n"
+          "000500     MOVE 1 TO WS-COUNT.  *> inline comment\n"
+          "000600     display my-data\n")
+
+    with Kilo(["HELLO.CBL"], cwd=d, cols=80, rows=10) as k:
+        def at(y, word):
+            return k.screen.buffer[y][k.screen.display[y].index(word)].fg
+        assert "cobol" in k.lines()[-2], k.lines()[-2]
+        assert at(0, "IDENTIFICATION") == "brown"
+        assert at(1, "000200") == "cyan" and at(1, "COMMENT") == "cyan"
+        assert at(2, "WORKING-STORAGE") == "brown"       # hyphenated keyword
+        assert at(3, "MY-DATA") == "default"             # not "DATA" the keyword
+        assert at(3, "PIC") == "green" and at(3, "'Hi'") == "magenta"
+        assert at(4, "*>") == "cyan" and at(4, "WS-COUNT") == "default"
+        assert at(5, "display") == "brown"               # any case
+        # Ctrl-/ on fixed-format lines: "*>" goes after the sequence number
+        # and indicator columns, lined up with the code
+        k.keys(k.DOWN, k.DOWN, k.DOWN, k.DOWN, "\x1b[1;2B", "\x1b[1;2B")
+        k.send("\x1f")
+        assert k.lines()[4] == "5 000500     *> MOVE 1 TO WS-COUNT.  *> inline comment", k.lines()[4]
+        assert k.lines()[5] == "6 000600     *> display my-data", k.lines()[5]
+        assert at(4, "*> MOVE") == "cyan"
+        k.send("\x1f")
+        assert k.lines()[4] == "5 000500     MOVE 1 TO WS-COUNT.  *> inline comment", k.lines()[4]
+    write(d, "free.cob", "IDENTIFICATION DIVISION.\n    display 'x'.\n")
+    with Kilo(["free.cob"], cwd=d, cols=80, rows=10) as k:
+        k.send("\x1f")                                   # free format: column 1
+        assert k.lines()[0] == "1 *> IDENTIFICATION DIVISION.", k.lines()[0]
 
 
 # ---------------------------------------------------------------- themes ---

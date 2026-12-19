@@ -333,6 +333,45 @@ char *EX_HL_keywords[] = {
     "false", "nil", "and", "or", "not", "in", NULL
 };
 
+char *COBOL_HL_extensions[] = {
+    ".cob", ".cbl", ".cpy", ".COB", ".CBL", ".CPY", NULL
+};
+/* COBOL ignores case and writes most keywords in capitals; "-" joins
+   words (WORKING-STORAGE, END-IF), so these are matched whole. */
+char *COBOL_HL_keywords[] = {
+    "IDENTIFICATION", "ENVIRONMENT", "DATA", "PROCEDURE", "DIVISION",
+    "SECTION", "PROGRAM-ID", "AUTHOR", "INSTALLATION", "DATE-WRITTEN",
+    "CONFIGURATION", "SOURCE-COMPUTER", "OBJECT-COMPUTER", "SPECIAL-NAMES",
+    "INPUT-OUTPUT", "FILE-CONTROL", "I-O-CONTROL", "FILE", "WORKING-STORAGE",
+    "LOCAL-STORAGE", "LINKAGE", "SCREEN", "FD", "SD", "SELECT", "ASSIGN",
+    "ORGANIZATION", "ACCESS", "MODE", "IS", "SEQUENTIAL", "RANDOM", "DYNAMIC",
+    "INDEXED", "RELATIVE", "RECORD", "KEY", "STATUS", "MOVE", "ADD",
+    "SUBTRACT", "MULTIPLY", "DIVIDE", "COMPUTE", "GIVING", "REMAINDER",
+    "ROUNDED", "INTO", "BY", "FROM", "TO", "IF", "THEN", "ELSE", "END-IF",
+    "EVALUATE", "WHEN", "OTHER", "END-EVALUATE", "PERFORM", "UNTIL",
+    "VARYING", "TIMES", "THRU", "THROUGH", "TEST", "BEFORE", "AFTER",
+    "END-PERFORM", "GO", "GOBACK", "STOP", "RUN", "EXIT", "CALL", "USING",
+    "RETURNING", "END-CALL", "DISPLAY", "ACCEPT", "UPON", "OPEN", "CLOSE",
+    "READ", "WRITE", "REWRITE", "DELETE", "START", "END-READ", "END-WRITE",
+    "END-REWRITE", "END-DELETE", "END-START", "AT", "END", "NOT", "INVALID",
+    "ON", "ERROR", "EXCEPTION", "OVERFLOW", "INITIALIZE", "STRING",
+    "UNSTRING", "DELIMITED", "SIZE", "END-STRING", "END-UNSTRING", "INSPECT",
+    "TALLYING", "REPLACING", "CONVERTING", "ALL", "LEADING", "FIRST",
+    "CHARACTERS", "SET", "UP", "DOWN", "TRUE", "FALSE", "SEARCH",
+    "END-SEARCH", "CONTINUE", "AND", "OR", "EQUAL", "EQUALS", "GREATER",
+    "LESS", "THAN", "ZERO", "ZEROS", "ZEROES", "SPACE", "SPACES",
+    "HIGH-VALUE", "HIGH-VALUES", "LOW-VALUE", "LOW-VALUES", "QUOTE", "QUOTES",
+    "NULL", "NULLS", "COPY", "REPLACE", "OCCURS", "DEPENDING", "REDEFINES",
+    "RENAMES", "VALUE", "VALUES", "FILLER", "ASCENDING", "DESCENDING", "SORT",
+    "MERGE", "RELEASE", "RETURN", "WITH", "NO", "ADVANCING", "LINE", "LINES",
+    "OF", "IN", "INPUT", "OUTPUT", "EXTEND", "I-O", "REEL", "UNIT",
+    "FUNCTION", "ADDRESS", "LENGTH", "ENTRY", "NEXT", "SENTENCE", "ALSO",
+    "ANY", "PIC|", "PICTURE|", "USAGE|", "COMP|", "COMP-1|", "COMP-2|",
+    "COMP-3|", "COMP-4|", "COMP-5|", "COMPUTATIONAL|", "COMPUTATIONAL-3|",
+    "BINARY|", "PACKED-DECIMAL|", "SIGN|", "SEPARATE|", "JUSTIFIED|", "JUST|",
+    "BLANK|", "POINTER|", "INDEX|", "SYNC|", "SYNCHRONIZED|", NULL
+};
+
 struct editorSyntax HLDB[] = {
     {"c", C_HL_extensions, C_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
@@ -392,7 +431,10 @@ struct editorSyntax HLDB[] = {
     {"dart", DART_HL_extensions, DART_HL_keywords, "//", "/*", "*/",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
     {"elixir", EX_HL_extensions, EX_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES}
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+    {"cobol", COBOL_HL_extensions, COBOL_HL_keywords, "*>", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE |
+     HL_HYPHEN_WORDS | HL_FIXED_FORM_COMMENTS}
 };
 
 const unsigned int HLDB_ENTRIES = sizeof(HLDB) / sizeof(HLDB[0]);

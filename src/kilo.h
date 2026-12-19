@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.6.0"
+#define KILO_VERSION "0.6.1"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -103,6 +103,9 @@ enum editorStyleExtra {
 #define HL_BACKTICK_STRINGS  (1<<4) /* `...` spans lines, with escapes (JS) */
 #define HL_BACKTICK_RAW      (1<<5) /* `...` spans lines, no escapes (Go) */
 #define HL_KEYWORDS_NOCASE   (1<<6) /* keywords match in any case (SQL) */
+#define HL_HYPHEN_WORDS      (1<<7) /* "-" is part of words (COBOL's END-IF) */
+#define HL_FIXED_FORM_COMMENTS (1<<8) /* "*" or "/" in column 7 makes the line a
+                                         comment (fixed-format COBOL) */
 
 /* erow.hl_open_string values for triple-quoted strings (plain strings use
    the quote character itself) */

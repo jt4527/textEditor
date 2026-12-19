@@ -574,12 +574,6 @@ int editorTrimTrailingWhitespace(void) {
 
 /*** toggle comments (Ctrl-/) ***/
 
-static int editorIsBlankRow(erow *row) {
-    for (int i = 0; i < row->size; i++)
-        if (row->chars[i] != ' ' && row->chars[i] != '\t') return 0;
-    return 1;
-}
-
 static int editorIndentLen(erow *row) {
     int i = 0;
     while (i < row->size && (row->chars[i] == ' ' || row->chars[i] == '\t')) i++;
@@ -593,9 +587,27 @@ static int editorTrimmedLen(erow *row) {
     return len;
 }
 
+/* Fixed-format COBOL: columns 1-6 are a sequence number and column 7 an
+   indicator, so code (and a "*>" comment marker) starts after them. Set by
+   editorToggleComment for the lines it is working on. */
+static int toggle_fixed = 0;
+
+/* Where a row's code starts (its indentation). */
+static int codeStart(erow *row) {
+    if (!toggle_fixed) return editorIndentLen(row);
+    int i = row->size < 7 ? row->size : 7;
+    while (i < row->size && (row->chars[i] == ' ' || row->chars[i] == '\t')) i++;
+    return i;
+}
+
+/* A row with no code on it (blank, or only a sequence number). */
+static int codeBlank(erow *row) {
+    return codeStart(row) >= editorTrimmedLen(row);
+}
+
 /* Is this (non-blank) row commented with open [... close]? */
 static int editorRowIsCommented(erow *row, const char *open, const char *close) {
-    int ind = editorIndentLen(row);
+    int ind = codeStart(row);
     int ol = strlen(open);
     if (row->size - ind < ol || strncmp(&row->chars[ind], open, ol) != 0) return 0;
     if (!close) return 1;
@@ -648,12 +660,24 @@ void editorToggleComment(void) {
         return; /* past the last line, nothing selected */
     }
 
+    /* fixed-format COBOL lines: every line starts with 6 digits/blanks */
+    toggle_fixed = 0;
+    if (syn->flags & HL_FIXED_FORM_COMMENTS) {
+        toggle_fixed = 1;
+        for (int y = y1; y <= y2; y++) {
+            erow *row = &CB->row[y];
+            for (int k = 0; k < 6 && k < row->size; k++)
+                if (!isdigit((unsigned char)row->chars[k]) && row->chars[k] != ' ')
+                    toggle_fixed = 0;
+        }
+    }
+
     int all = 1, any = 0, minind = INT_MAX;
     for (int y = y1; y <= y2; y++) {
         erow *row = &CB->row[y];
-        if (editorIsBlankRow(row)) continue;
+        if (codeBlank(row)) continue;
         any = 1;
-        int ind = editorIndentLen(row);
+        int ind = codeStart(row);
         if (ind < minind) minind = ind;
         if (!editorRowIsCommented(row, open, close)) all = 0;
     }
@@ -663,12 +687,12 @@ void editorToggleComment(void) {
     editorBeginTransaction(0, 0);
     for (int y = y1; y <= y2; y++) {
         erow *row = &CB->row[y];
-        if (editorIsBlankRow(row)) continue;
+        if (codeBlank(row)) continue;
         char *t = malloc(row->size + ol + cl + 3);
         int n = 0, at, delta;
         if (all) {
             /* remove "open " and " close" */
-            int ind = editorIndentLen(row);
+            int ind = codeStart(row);
             int end = editorTrimmedLen(row);
             int start = ind + ol;
             if (start < end && row->chars[start] == ' ') start++;

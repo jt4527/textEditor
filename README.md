@@ -344,10 +344,17 @@ Syntax highlighting
 Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
 Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby, Make, Fortran, Java, C#,
 Kotlin, Swift, PHP, SQL, YAML, TOML, Dockerfile, Perl, R, Zig, Haskell,
-Scala, Dart and Elixir. They are recognised by the end of the file name
+Scala, Dart, Elixir and COBOL. They are recognised by the end of the file name
 (`.c`, `.py`, ...), by names like `Makefile` and `Dockerfile`, or for
 scripts without an extension by a first line such as `#!/bin/sh` or
 `#!/usr/bin/env python3`. SQL keywords match in any case.
+
+COBOL (`.cob`, `.cbl`, `.cpy`) is understood in both layouts: free format,
+with `*>` comments, and the traditional fixed format, where columns 1-6
+hold a sequence number and a `*` or `/` in column 7 makes the whole line a
+comment. Keywords match in any case, and hyphenated words are kept whole
+(`WORKING-STORAGE` and `END-IF` are keywords, `MY-DATA` is not). Ctrl-/
+puts `*>` after the sequence and indicator columns on fixed-format lines.
 
 The languages are the `HLDB` array in `src/filetypes.c`. Adding one is a
 matter of adding an extension list, a keyword list (suffix a keyword with

@@ -10,6 +10,11 @@ static int is_separator(int c) {
     return isspace(c) || c == '\0' || strchr(",.()+-/*=~%<>[];", c) != NULL;
 }
 
+/* Does c separate words? In COBOL a "-" is part of a word (END-IF). */
+static int ends_word(int c, int hyphen_words) {
+    return is_separator(c) && !(hyphen_words && c == '-');
+}
+
 void editorUpdateSyntax(erow *row) {
     /* Re-highlight a row and, if its open-block-comment state changed, cascade
        to the following rows. Written iteratively (not recursively) so a block
@@ -34,6 +39,26 @@ void editorUpdateSyntax(erow *row) {
         int prev_sep = 1;
         int in_string = (r->idx > 0) ? CB->row[r->idx - 1].hl_open_string : 0;
         int in_comment = (r->idx > 0 && CB->row[r->idx - 1].hl_open_comment);
+        int hyphen_words = CB->syntax->flags & HL_HYPHEN_WORDS;
+
+        /* Fixed-format COBOL: columns 1-6 are a sequence number (digits or
+           blanks) and a "*" or "/" in column 7 makes the whole line a
+           comment. */
+        if ((CB->syntax->flags & HL_FIXED_FORM_COMMENTS) && !in_string &&
+            r->rsize >= 7 && (r->render[6] == '*' || r->render[6] == '/')) {
+            int seq = 1;
+            for (int k = 0; k < 6; k++)
+                if (!isdigit((unsigned char)r->render[k]) && r->render[k] != ' ') seq = 0;
+            if (seq) {
+                memset(r->hl, HL_COMMENT, r->rsize);
+                int changed = (r->hl_open_comment != in_comment) ||
+                              (r->hl_open_string != in_string);
+                r->hl_open_comment = in_comment;
+                r->hl_open_string = in_string;
+                r = (changed && r->idx + 1 < CB->numrows) ? &CB->row[r->idx + 1] : NULL;
+                continue;
+            }
+        }
 
         int i = 0;
         while (i < r->rsize) {
@@ -177,7 +202,7 @@ void editorUpdateSyntax(erow *row) {
                                    ? !strncasecmp(&r->render[i], keywords[j], klen)
                                    : !strncmp(&r->render[i], keywords[j], klen);
                     if (same &&
-                        is_separator(r->render[i + klen])) {
+                        ends_word(r->render[i + klen], hyphen_words)) {
                         memset(&r->hl[i], kw2 ? HL_KEYWORD2 : HL_KEYWORD1, klen);
                         i += klen;
                         break;
@@ -189,7 +214,7 @@ void editorUpdateSyntax(erow *row) {
                 }
             }
 
-            prev_sep = is_separator(c);
+            prev_sep = ends_word(c, hyphen_words);
             i++;
         }
 
