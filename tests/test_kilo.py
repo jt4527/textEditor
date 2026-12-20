@@ -224,7 +224,7 @@ def resize_redraws_without_a_keypress(d):
     write(d, "z.txt", "x\n")
     with Kilo(["z.txt"], cwd=d, cols=40, rows=8) as k:
         k.resize(70, 12)
-        k.pump(0.4)
+        k.wait_until(lambda: len(k.lines()) == 12 and "z.txt" in k.lines()[-2])
         assert len(k.lines()) == 12 and "z.txt" in k.lines()[-2]
         assert k.lines()[-2].endswith("col 1"), k.lines()[-2]
 
@@ -274,12 +274,11 @@ def recovery_file_survives_hangup_and_can_be_restored(d):
     with Kilo(["r.txt"], cwd=d) as k:
         k.keys(k.END)
         k.send(" plus unsaved work")
-        time.sleep(0.4)
-        k.pump(0.2)
+        swap = os.path.join(d, ".r.txt.kilo-swap")
+        assert k.wait_until(lambda: os.path.exists(swap))
         assert read(d, ".r.txt.kilo-swap") == "original plus unsaved work\n"
         os.kill(k.pid, signal.SIGHUP)
-        time.sleep(0.5)
-        assert not k.alive()
+        assert k.wait_until(lambda: not k.alive())
     assert read(d, "r.txt") == "original\n"
     with Kilo(["r.txt"], cwd=d, cols=100) as k:
         assert "were recovered" in k.lines()[-1], k.lines()[-1]
@@ -298,12 +297,10 @@ def quitting_on_purpose_removes_the_recovery_file(d):
     write(d, "q.txt", "x\n")
     with Kilo(["q.txt"], cwd=d) as k:
         k.send("y")
-        time.sleep(0.4)
-        k.pump(0.2)
-        assert os.path.exists(os.path.join(d, ".q.txt.kilo-swap"))
+        assert k.wait_until(lambda: os.path.exists(os.path.join(d, ".q.txt.kilo-swap")))
         for _ in range(4):
             k.send(k.CTRL("q"))
-        assert not k.alive()
+        assert k.wait_until(lambda: not k.alive())
     assert not os.path.exists(os.path.join(d, ".q.txt.kilo-swap"))
     assert read(d, "q.txt") == "x\n"
 
@@ -428,7 +425,7 @@ def help_screen_opens_scrolls_and_closes(d):
         k.send("\x1b[6~")
         assert k.lines()[1] != "FILES"
         k.resize(60, 20)
-        k.pump(0.4)
+        k.wait_until(lambda: "-- keys" in k.lines()[0] and len(k.lines()) == 20)
         assert "-- keys" in k.lines()[0] and len(k.lines()) == 20
         k.send("x")                               # closes; not typed
         assert k.lines()[0] == "1 text", k.lines()[0]
@@ -795,7 +792,6 @@ def search_in_files_lists_matches_by_file(d):
     with Kilo(["main.c"], cwd=d, cols=70, rows=14) as k:
         k.send(ALT_SHIFT_F)
         k.send("helper")
-        k.pump(0.4)
         lines = [l.strip() for l in k.lines()]
         assert "4 matches in 2 files" in lines[0], lines[0]
         assert lines[2:8] == ["main.c", "2  return helper(1);", "src/util.c",
@@ -803,7 +799,6 @@ def search_in_files_lists_matches_by_file(d):
                               "3  return x + 1;  /* Helper */"], lines
         assert grep_selected(k) == "2  return helper(1);"
         k.send("zzz")
-        k.pump(0.4)
         assert "(no matches)" in k.screen_text()
 
 
@@ -813,7 +808,6 @@ def search_in_files_opens_results_and_keeps_its_place(d):
     with Kilo(["main.c"], cwd=d, cols=70, rows=14) as k:
         k.send(ALT_SHIFT_F)
         k.send("helper")
-        k.pump(0.4)
         k.keys(k.DOWN, k.DOWN)
         k.send(k.ENTER)
         assert k.lines()[-2].startswith("[2/2] src/util.c"), k.lines()[-2]
@@ -833,7 +827,6 @@ def search_in_files_from_ctrl_f_and_smart_case(d):
         k.send(k.CTRL("f"))
         k.send("Helper")
         k.send(k.CTRL("f"))                         # Ctrl-F again: all files
-        k.pump(0.4)
         assert k.lines()[1].strip() == "> Helper", k.lines()[1]
         assert "1 match in 1 file" in k.lines()[0], k.lines()[0]   # capitals: exact case
         k.send(k.ESC)
@@ -847,7 +840,6 @@ def search_in_files_sees_unsaved_changes(d):
         k.send("zebra ")
         k.send(ALT_SHIFT_F)
         k.send("zebra")
-        k.pump(0.4)
         assert "1 match in 1 file" in k.lines()[0], k.lines()[0]
         assert k.lines()[3].strip().startswith("1  zebra int main"), k.lines()[3]
 
@@ -960,7 +952,7 @@ def random_keys_do_not_crash(d):
             ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
-            k.send(rng.choice(keys), wait=0.005)
+            k.send(rng.choice(keys), wait=0.005, sync=False)
             if i % 100 == 99:
                 k.resize(rng.randint(20, 60), rng.randint(5, 15))
         k.pump(0.3)

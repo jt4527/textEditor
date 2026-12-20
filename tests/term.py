@@ -35,7 +35,8 @@ class Kilo:
         self.args = list(args)
         self.cwd = cwd
         self.env = dict(os.environ, TERM="xterm-256color", LANG="C.UTF-8",
-                        LC_ALL="C.UTF-8", HOME=cwd or os.environ.get("HOME", "/tmp"))
+                        LC_ALL="C.UTF-8", HOME=cwd or os.environ.get("HOME", "/tmp"),
+                        KILO_TEST_SYNC="1")
         # keep the recent-files list inside the test's folder
         self.env.pop("XDG_STATE_HOME", None)
         if env:
@@ -86,6 +87,24 @@ class Kilo:
     QUIET = 0.06          # this long without output = done drawing
     PATIENCE = 5.0        # give up waiting for any answer after this long
 
+    def _read(self, timeout):
+        """Read whatever kilo writes within `timeout`: True if something
+        came, False if nothing did, None if kilo has exited."""
+        r, _, _ = select.select([self.fd], [], [], timeout)
+        if not r:
+            return False
+        try:
+            data = os.read(self.fd, 65536)
+        except OSError:
+            return None
+        if not data:
+            return None
+        self.raw += data
+        if b"\x1b[6n" in data:
+            os.write(self.fd, b"\x1b[%d;%dR" % (self.rows, self.cols))
+        self.stream.feed(data.replace(self.SYNC_REPLY, b""))
+        return True
+
     def pump(self, wait=0.15, expect=False):
         start = time.time()
         last = None       # time of the last output seen
@@ -98,31 +117,51 @@ class Kilo:
                     break
                 if last is None and not expect:
                     break
-            r, _, _ = select.select([self.fd], [], [], 0.01)
-            if not r:
-                continue
-            try:
-                data = os.read(self.fd, 65536)
-            except OSError:
+            got = self._read(0.01)
+            if got is None:
                 break
-            if not data:
-                break
-            last = time.time()
-            self.raw += data
-            # answer cursor-position queries like a real terminal would
-            if b"\x1b[6n" in data:
-                os.write(self.fd, b"\x1b[%d;%dR" % (self.rows, self.cols))
-            self.stream.feed(data)
+            if got:
+                last = time.time()
 
-    def send(self, s, wait=0.05):
+    SYNC_ASK, SYNC_REPLY = b"\x1b[5n", b"\x1b[0n"
+
+    def send(self, s, wait=0.05, sync=True):
+        """Send keys and wait until kilo has handled and drawn all of them.
+
+        After the keys we send a "done yet?" probe (kilo answers it only
+        with KILO_TEST_SYNC set, and only once everything before it has
+        been handled), so this doesn't depend on timing. sync=False just
+        waits `wait` seconds (for the random-keys test)."""
         if isinstance(s, str):
             s = s.encode()
         os.write(self.fd, s)
-        self.pump(wait, expect=True)
+        if not sync:
+            self.pump(wait, expect=True)
+            return
+        if s.endswith(b"\x1b"):
+            # a lone Esc: kilo waits ~0.1s to see whether more of an escape
+            # sequence follows, so don't let the probe look like one
+            time.sleep(0.2)
+        replies = self.raw.count(self.SYNC_REPLY)
+        os.write(self.fd, self.SYNC_ASK)
+        deadline = time.time() + 10
+        while self.raw.count(self.SYNC_REPLY) <= replies and time.time() < deadline:
+            if self._read(0.05) is None:
+                break         # kilo exited (e.g. the keys quit it)
+        self.pump(0.01)
 
     def keys(self, *seq, wait=0.05):
         for s in seq:
             self.send(s, wait)
+
+    def wait_until(self, condition, timeout=5.0):
+        """Keep reading kilo's output until condition() is true (for things
+        no key triggers: a resize, kilo exiting, a recovery file written
+        while idle). Returns the final condition()."""
+        deadline = time.time() + timeout
+        while not condition() and time.time() < deadline:
+            self._read(0.05)
+        return condition()
 
     def lines(self):
         return [l.rstrip() for l in self.screen.display]
@@ -134,5 +173,12 @@ class Kilo:
         return (self.screen.cursor.y, self.screen.cursor.x)
 
     def alive(self):
-        pid, _ = os.waitpid(self.pid, os.WNOHANG)
+        if getattr(self, "exited", False):
+            return False
+        try:
+            pid, _ = os.waitpid(self.pid, os.WNOHANG)
+        except ChildProcessError:
+            pid = self.pid
+        if pid != 0:
+            self.exited = True   # collected: don't ask the OS again
         return pid == 0

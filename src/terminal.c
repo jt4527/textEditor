@@ -69,6 +69,7 @@ void enableRawMode(void) {
 /* Read one byte. While no key is pressed, keep the screen fresh (resizes,
    expiring status messages), write recovery files, and act on termination
    signals. Returns 0 if `idle` is 0 and nothing arrived within ~0.1s. */
+static int sync_pending = 0;   /* the test harness's "done yet?" is waiting */
 static int readByte(char *c, int idle) {
     for (;;) {
         int nread = read(STDIN_FILENO, c, 1);
@@ -76,6 +77,10 @@ static int readByte(char *c, int idle) {
         if (nread == -1 && errno != EAGAIN && errno != EINTR) die("read");
         if (!idle) return 0;
         editorIdle();
+        if (sync_pending) {
+            sync_pending = 0;
+            if (write(STDOUT_FILENO, "\x1b[0n", 4) < 0) { /* terminal gone */ }
+        }
     }
 }
 
@@ -101,6 +106,13 @@ static int editorReadMouse(void) {
         }
     }
     return '\x1b';
+}
+
+/* Is the test harness's "done yet?" hook enabled? */
+static int testSync(void) {
+    static int on = -1;
+    if (on < 0) on = getenv("KILO_TEST_SYNC") != NULL;
+    return on;
 }
 
 int editorReadKey(void) {
@@ -180,6 +192,14 @@ int editorReadKey(void) {
                     return (p2 == 5) ? CTRL_END : END_KEY;
                 } else if (final_byte == 'P' && p1 == 1) {
                     return F1_KEY; /* \x1b[1;<mods>P */
+                } else if (final_byte == 'n' && p1 == 5 && testSync()) {
+                    /* Test hook (only with KILO_TEST_SYNC set): the test
+                       harness asks "done yet?" after sending keys. It is
+                       answered once kilo is idle, waiting for input, so
+                       every earlier key and any work left over (like a
+                       postponed search) has been done and drawn. */
+                    sync_pending = 1;
+                    return editorReadKey();
                 }
                 return '\x1b';
             } else {

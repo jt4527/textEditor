@@ -3,7 +3,6 @@
 #include "kilo.h"
 
 #include <dirent.h>
-#include <sys/select.h>
 
 /* Alt-Shift-F (or Ctrl-F twice) shows a full-screen list of every line, in
    every file under the current folder, that matches a pattern -- grep
@@ -407,13 +406,13 @@ static void moveSel(int delta) {
     sel = i;
 }
 
-/* Is another key already waiting (the user is still typing)? */
-static int keyWaiting(int ms) {
-    fd_set fds;
-    FD_ZERO(&fds);
-    FD_SET(STDIN_FILENO, &fds);
-    struct timeval tv = {0, ms * 1000};
-    return select(STDIN_FILENO + 1, &fds, NULL, NULL, &tv) > 0;
+/* Runs whenever no key has come for ~0.1s: do a search postponed while
+   the query was being typed. */
+static void grepIdle(void) {
+    if (!searched && querylen) {
+        runSearch();
+        editorRefreshScreen();
+    }
 }
 
 static void openResult(int i) {
@@ -442,6 +441,7 @@ void editorSearchFiles(const char *start) {
     }
     E.grep_open = 1;
     E.in_prompt = 1;
+    E.idle_hook = grepIdle;
     searched = 0;
     editorRefreshScreen();   /* show "..." while searching */
     runSearch();
@@ -458,6 +458,7 @@ void editorSearchFiles(const char *start) {
             else if (sel >= 0) {
                 E.grep_open = 0;
                 E.in_prompt = 0;
+                E.idle_hook = NULL;
                 openResult(sel);
                 return;
             }
@@ -494,6 +495,7 @@ void editorSearchFiles(const char *start) {
                 if (mouse_y >= 2 && i < nres && res[i].file >= 0) {
                     E.grep_open = 0;
                     E.in_prompt = 0;
+                    E.idle_hook = NULL;
                     openResult(i);
                     return;
                 }
@@ -505,13 +507,13 @@ void editorSearchFiles(const char *start) {
         }
 
         if (changed) {
+            /* search once typing pauses (grepIdle), not on every key */
             searched = 0;
             sel = -1;
-            /* search once typing pauses, not on every key */
-            if (!keyWaiting(150)) runSearch();
         }
     }
 
     E.grep_open = 0;
     E.in_prompt = 0;
+    E.idle_hook = NULL;
 }

@@ -7,6 +7,7 @@
 /* Called about ten times a second while waiting for a key. */
 void editorIdle(void) {
     if (fatal_signal) editorHandleFatalSignal();
+    if (E.idle_hook) E.idle_hook();   /* e.g. a search postponed while typing */
     int redraw = sigwinch_pending;
     if (!E.in_prompt && E.statusmsg[0] && time(NULL) - E.statusmsg_time >= 5) {
         E.statusmsg[0] = '\0';

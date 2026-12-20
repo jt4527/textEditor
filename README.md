@@ -31,6 +31,14 @@ keys, and check both what is drawn on screen and the files written to disk.
 They need Python 3 and `pyte` (`pip install pyte`). Run one group with e.g.
 `python3 tests/test_kilo.py paste`.
 
+The tests don't rely on timing: after sending keys, the harness asks kilo
+"done yet?" (an escape sequence kilo only answers when started with
+`KILO_TEST_SYNC` set), and kilo answers once it has handled and drawn
+everything before it and is waiting for input. Things no key triggers -- a
+resize, kilo exiting, a recovery file appearing -- are waited for with a
+time limit instead of a fixed pause, so the suite is reliable on slow or
+busy machines.
+
 GitHub runs both test targets, built with GCC and with Clang (warnings
 count as errors), on every push and pull request; see
 `.github/workflows/test.yml` and the badge above.

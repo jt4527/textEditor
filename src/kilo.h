@@ -240,6 +240,7 @@ struct editorConfig {
     int grep_open;                /* the search-in-files screen is showing */
     int prompt_alt_key;           /* a key that ends a prompt early ... */
     int prompt_switched;          /* ... and whether it was pressed */
+    void (*idle_hook)(void);      /* run when no key has come for ~0.1s */
     int recent_files;             /* remember recently opened files */
 };
 
