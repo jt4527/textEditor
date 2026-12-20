@@ -4,6 +4,7 @@
 
 static const char *help_text[] = {
     "FILES",
+    "  Alt-X             every command in a list: type to find one",
     "  Ctrl-S            save (asks for a name if the buffer has none)",
     "  Ctrl-Q            quit (press again to discard unsaved changes)",
     "  F5                reload the file from disk (Ctrl-Z undoes)",

@@ -84,14 +84,15 @@ void editorMacroDropKey(void) {
 int editorMacroFeed(char *c, int key_start) {
     if (!playing) return -1;
     if (key_start) {
-        if (play_key >= play.nkeys) {
-            playing = 0;
-            return -1;
-        }
-        play_pos = play.start[play_key];
-        play_end = (play_key + 1 < play.nkeys) ? play.start[play_key + 1] : play.len;
-        play_key++;
-        if (play_pos >= play_end) return 0;
+        do {                    /* (skipping any empty key) */
+            if (play_key >= play.nkeys) {
+                playing = 0;
+                return -1;
+            }
+            play_pos = play.start[play_key];
+            play_end = (play_key + 1 < play.nkeys) ? play.start[play_key + 1] : play.len;
+            play_key++;
+        } while (play_pos >= play_end);
     }
     if (play_pos < play_end) {
         *c = play.bytes[play_pos++];

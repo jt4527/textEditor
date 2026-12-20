@@ -345,6 +345,18 @@ Borrowed from Emacs
                   searches, Ctrl-G, Ctrl-Home/End, opening a file or a
                   search result, switching buffer -- across files
 
+Command menu
+
+    Alt-X         every command in one list, with its key: type a few
+                  letters or words ("dup line", "wrap", "alt-2") and press
+                  Enter
+
+Besides the commands that have keys, the menu has switches for settings
+you might want to flip without editing `.kilorc` -- soft wrap, line
+numbers, show whitespace, trim on save, auto-pairs, auto-indent, Tab
+inserting spaces, the mouse -- and the colour themes. Commands you used
+recently come first. It's also a good way to find out what kilo can do.
+
 Keyboard macros
 
     F3            start recording (the status bar shows REC); F3 or F4 stops

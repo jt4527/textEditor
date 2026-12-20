@@ -73,23 +73,28 @@ static int sync_pending = 0;   /* the test harness's "done yet?" is waiting */
 /* Keys read early (while a command ran) and given back. */
 static char unread[256];
 static int unread_len = 0, unread_pos = 0;
+static int unread_record = 0;   /* part of a macro being recorded? */
 
-void editorUnreadBytes(const char *s, int n) {
+/* record: 1 for keys the user typed (a macro being recorded keeps them),
+   0 for keys kilo makes up itself (the Alt-X menu's) */
+void editorUnreadBytes(const char *s, int n, int record) {
     if (unread_pos == unread_len) unread_pos = unread_len = 0;
+    unread_record = record;
     if (n > (int)sizeof(unread) - unread_len) n = sizeof(unread) - unread_len;
     memcpy(unread + unread_len, s, n);
     unread_len += n;
 }
 
 static int readByte(char *c, int idle) {
-    /* a keyboard macro being played back comes first */
-    int fed = editorMacroFeed(c, idle);
-    if (fed >= 0) return fed;
+    /* keys given back come first, then a keyboard macro being played */
     if (unread_pos < unread_len) {
         *c = unread[unread_pos++];
-        editorMacroRecordByte(*c);
+        if (unread_record) editorMacroRecordByte(*c);
+        else if (idle) editorMacroDropKey();   /* a made-up key: not recorded */
         return 1;
     }
+    int fed = editorMacroFeed(c, idle);
+    if (fed >= 0) return fed;
     for (;;) {
         int nread = read(STDIN_FILENO, c, 1);
         if (nread == 1) {

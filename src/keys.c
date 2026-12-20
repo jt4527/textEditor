@@ -342,6 +342,8 @@ void editorProcessKeypress(void) {
                     if (!normal_mode) editorRewrap();         /* Alt-Q */
                 } else if (k == 'u' || k == 'l' || k == 'c') {
                     if (!normal_mode) editorChangeCase(k);    /* Alt-U/L/C */
+                } else if (k == 'x') {
+                    editorCommandMenu();                      /* Alt-X */
                 } else if (k == '|') {
                     if (!normal_mode) editorFilter();         /* Alt-| */
                 } else if (k == ',') {

@@ -137,7 +137,7 @@ static int runFilter(const char *cmd, const char *in, int inlen, struct grow *ou
                     kill(-pid, SIGKILL);
                     killed = 1;
                 } else {
-                    editorUnreadBytes(keys, (int)r);
+                    editorUnreadBytes(keys, (int)r, 1);
                 }
             }
         }

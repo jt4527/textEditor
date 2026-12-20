@@ -1238,7 +1238,7 @@ def random_keys_do_not_crash(d):
             ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~", CTRL_P, CTRL_T,
             ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07",
             "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S", "\x1b[19~", "\x1b[19;2~", "\x1b|", "\x1b[1;4A", "\x1b[1;4B",
-            "\x1b[1;4C", "\x1b[1;4D", "\x1b[<8;6;3M", "\x1b[<40;9;5M"]
+            "\x1b[1;4C", "\x1b[1;4D", "\x1b[<8;6;3M", "\x1b[<40;9;5M", "\x1bx"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)
@@ -1535,6 +1535,63 @@ def block_with_the_mouse_and_ordinary_keys_leave_it(d):
         assert "BLOCK" not in k.lines()[-2]
         k.send("!")
         assert k.lines()[1] == "2 t_!o", k.lines()[1]
+
+
+# ------------------------------------------------------------------ menu ---
+
+ALT_X = "\x1bx"
+
+
+@test
+def command_menu_finds_and_runs_commands(d):
+    write(d, "m.txt", "hello world\nsecond\n")
+    write(d, "o.txt", "other\n")
+    with Kilo(["m.txt", "o.txt"], cwd=d, cols=70, rows=14) as k:
+        k.send("\x1b1")
+        k.send(ALT_X)
+        assert "Commands" in k.lines()[0], k.lines()[0]
+        k.send("dup line")                         # words in any order
+        assert "Duplicate the line" in k.lines()[2] and "Ctrl-D" in k.lines()[2], k.lines()[2]
+        k.send("\r")
+        assert [l[2:] for l in k.lines()[:3]] == ["hello world", "hello world", "second"], \
+            k.lines()[:3]
+        # a command that asks something: Ctrl-G's prompt appears
+        k.send(ALT_X)
+        assert "Duplicate the line" in k.lines()[2], k.lines()[2]     # recently used first
+        k.send("go to a line\r")
+        assert "line" in k.lines()[-1].lower(), k.lines()[-1]
+        k.send("3\r")
+        assert k.cursor()[0] == 2, k.cursor()
+        # by key name, and switching buffer
+        k.send(ALT_X)
+        k.send("alt-2\r")
+        assert "other" in k.lines()[0], k.lines()[0]
+        # a setting: show whitespace, shown with its state
+        k.send(ALT_X)
+        k.send("whitespace")
+        assert "Show whitespace: off -> turn on" in k.screen_text(), k.screen_text()
+        k.send("\r")
+        assert "Show whitespace: on" in k.lines()[-1], k.lines()[-1]
+        k.send(ALT_X)
+        k.send("zzzz")
+        assert "nothing matches" in k.screen_text()
+        k.send("\x1b")
+        assert "Commands" not in k.lines()[0]
+
+
+@test
+def command_menu_inside_a_macro(d):
+    write(d, "m.txt", "a\nb\nc\n")
+    with Kilo(["m.txt"], cwd=d) as k:
+        k.send(F3)
+        k.send(ALT_X)
+        k.send("duplicate\r")
+        k.send(k.DOWN)
+        k.send(k.DOWN)
+        k.send(F3)
+        assert [l[2:] for l in k.lines()[:4]] == ["a", "a", "b", "c"], k.lines()[:4]
+        k.send(F4)                                 # replays the menu, not the key twice
+        assert [l[2:] for l in k.lines()[:5]] == ["a", "a", "b", "b", "c"], k.lines()[:5]
 
 
 # -------------------------------------------------------------- runner ---

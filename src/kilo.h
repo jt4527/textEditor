@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.9.0"
+#define KILO_VERSION "1.0.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -278,6 +278,7 @@ struct editorConfig {
     int auto_reload;              /* reload unmodified files changed on disk */
     int save_place;               /* reopen files where the cursor was */
     int compile_open;             /* the compile screen (F7) is showing */
+    int menu_open;                /* the command menu (Alt-X) is showing */
     char *compile_command;        /* compile-command from the config */
     int prev_key;                 /* the key before the one being handled */
     long undo_group;              /* nonzero while a macro plays: tags its
@@ -484,7 +485,11 @@ void editorOsc52Copy(const char *data, int len);
 
 /* filter.c -- Send the selection (or the file) through a shell command */
 void editorFilter(void);
-void editorUnreadBytes(const char *s, int n);
+void editorUnreadBytes(const char *s, int n, int record);
+
+/* menu.c -- Alt-X: every command in a list you can search */
+void editorDrawMenu(void);
+void editorCommandMenu(void);
 
 /* compile.c -- Run a build command and jump to the errors it reports */
 void editorDrawCompile(void);
