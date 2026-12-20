@@ -53,7 +53,10 @@ class Kilo:
             os.execve(KILO, [KILO] + self.args, self.env)
         self.pid, self.fd = pid, fd
         self.resize(self.cols, self.rows, signal_child=False)
-        self.pump(0.2, expect=True)
+        # wait until kilo has started and drawn its first screen: ask it
+        # "done yet?" rather than guessing how long that takes
+        self.pump(0.05, expect=True)
+        self.send(b"")
         return self
 
     def __exit__(self, *exc):
