@@ -193,6 +193,10 @@ void editorProcessKeypress(void) {
             editorShowHelp();
             break;
 
+        case F5_KEY:
+            editorReloadCurrent();
+            break;
+
         case F6_KEY:
             editorSplitFocus(1 - editorSplitActive());
             break;

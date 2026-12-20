@@ -6,6 +6,7 @@ static const char *help_text[] = {
     "FILES",
     "  Ctrl-S            save (asks for a name if the buffer has none)",
     "  Ctrl-Q            quit (press again to discard unsaved changes)",
+    "  F5                reload the file from disk (Ctrl-Z undoes)",
     "  Ctrl-O            open a file: recent files and folders; type to filter,",
     "                    Enter opens, Tab completes, a / moves into a folder",
     "  Ctrl-N            new empty buffer",

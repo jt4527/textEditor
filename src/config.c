@@ -18,6 +18,7 @@ void editorSetDefaults(void) {
     E.mouse = 1;
     E.trim_ws = 0;
     E.recent_files = 1;
+    E.auto_reload = 1;
     E.show_ws = 0;
 
     E.mode = MODE_NORMAL;
@@ -113,6 +114,9 @@ static void editorConfigApply(char *line) {
     } else if (!strcmp(key, "show-whitespace")) {
         b = editorConfigBool(val);
         if (b != -1) E.show_ws = b;
+    } else if (!strcmp(key, "auto-reload")) {
+        b = editorConfigBool(val);
+        if (b != -1) E.auto_reload = b;
     } else if (!strcmp(key, "recent-files")) {
         b = editorConfigBool(val);
         if (b != -1) E.recent_files = b;

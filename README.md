@@ -97,6 +97,7 @@ Keys
     F1            help: every key on one page
 
     Ctrl-S        save (prompts for a name for unnamed buffers)
+    F5            reload the file from disk (Ctrl-Z undoes)
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
     Ctrl-F        incremental search -- regex-aware (arrows move between matches)
     Ctrl-\ / Alt-R  find and replace (see below)
@@ -277,8 +278,14 @@ Saving and recovery
 * Files are written back the way they were read: Windows (CRLF) line
   endings are kept (the status bar shows `crlf`), and so is a missing
   newline at the end of the file.
-* If another program changed the file since kilo opened or last saved it,
-  Ctrl-S asks before overwriting.
+* If another program changes a file you have open, kilo notices within a
+  second or so. With no unsaved changes, it reloads the file, keeping the
+  cursor on the same line; with unsaved changes it leaves your text alone
+  and says so, and F5 reloads it on request. Either way a reload is one undo
+  step, so Ctrl-Z brings back what you had. `auto-reload = no` turns off
+  the automatic reloading. If the file is deleted, kilo tells you; Ctrl-S
+  writes it back. And if you save over a file that changed since you
+  opened it, Ctrl-S asks before overwriting.
 * While a file has unsaved changes, kilo copies them every few seconds to a
   hidden `.`<name>`.kilo-swap` file next to it, and also when it is killed
   or its terminal window is closed. Saving, or quitting on purpose with
@@ -423,6 +430,7 @@ See `kilorc.example` for a documented sample. Recognised keys:
     auto-pairs yes|no   auto-close () [] {} and "" (default yes)
     mouse yes|no        click, drag-select and wheel-scroll (default yes)
     recent-files yes|no remember recently opened files for Ctrl-O (default yes)
+    auto-reload yes|no  reload unmodified files changed on disk (default yes)
     theme NAME          default, night, paper or mono (see Colour themes)
     color-PART STYLE    change one colour of the theme (see Colour themes)
     show-whitespace yes|no   show tabs as → and trailing spaces as · (no)

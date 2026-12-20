@@ -50,6 +50,10 @@ auto-pairs = yes
 # selection instead. Default: yes
 mouse = yes
 
+# Reload a file that another program changed, if it has no unsaved changes
+# (otherwise kilo just says so; F5 reloads by hand). Default: yes
+auto-reload = yes
+
 # Remember recently opened files, listed first by Ctrl-O. Default: yes
 recent-files = yes
 

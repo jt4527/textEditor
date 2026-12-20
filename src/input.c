@@ -14,6 +14,7 @@ void editorIdle(void) {
         redraw = 1;
     }
     editorSwapTick();
+    if (editorCheckDiskChanges()) redraw = 1;
     if (redraw && E.screencols > 0) editorRefreshScreen();
 }
 

@@ -159,6 +159,7 @@ int editorReadKey(void) {
                         case 1: case 7: return HOME_KEY;
                         case 3: return (p2 == 5) ? CTRL_DEL : DEL_KEY;
                         case 11: return F1_KEY;
+                        case 15: return F5_KEY;
                         case 17: return F6_KEY;
                         case 4: case 8: return END_KEY;
                         case 5: return PAGE_UP;

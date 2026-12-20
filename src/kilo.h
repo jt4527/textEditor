@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.6.1"
+#define KILO_VERSION "0.7.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -70,6 +70,7 @@ enum editorKey {
     CTRL_END,
     CTRL_DEL,        /* delete the word after the cursor */
     F1_KEY,          /* help */
+    F5_KEY,          /* reload the file from disk */
     F6_KEY,          /* switch pane */
     ALT_ARROW_LEFT,  /* switch to the left / right pane */
     ALT_ARROW_RIGHT
@@ -208,6 +209,8 @@ struct editorBuffer {
     int have_stat;     /* disk_mtime/disk_size are valid */
     struct timespec disk_mtime;
     off_t disk_size;
+    int disk_warned;   /* told the user it changed (1) or was deleted (2) */
+    struct timespec warned_mtime;
     /* recovery (swap) file bookkeeping */
     long change_count; /* bumped on every edit, undo and redo */
     long swap_count;   /* change_count when the swap file was last written */
@@ -254,6 +257,7 @@ struct editorConfig {
     int prompt_switched;          /* ... and whether it was pressed */
     void (*idle_hook)(void);      /* run when no key has come for ~0.1s */
     int recent_files;             /* remember recently opened files */
+    int auto_reload;              /* reload unmodified files changed on disk */
 };
 
 extern struct editorConfig E;
@@ -388,6 +392,9 @@ char *editorRowsToString(int *buflen);
 char *editorBufferToFileString(struct editorBuffer *b, int *buflen);
 int editorWriteFileAtomic(const char *path, const char *buf, int len, mode_t newmode);
 void editorOpen(char *filename);
+int editorReloadBuffer(int idx);
+void editorReloadCurrent(void);
+int editorCheckDiskChanges(void);
 void editorSave(void);
 
 /* recovery.c -- Recovery (swap) files for unsaved changes */

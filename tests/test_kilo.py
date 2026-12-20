@@ -124,9 +124,9 @@ def save_keeps_crlf_missing_newline_permissions_and_symlink(d):
 def save_warns_about_changes_made_elsewhere(d):
     write(d, "ext.txt", "a\n")
     with Kilo(["ext.txt"], cwd=d) as k:
+        k.send("X")                      # unsaved edits: no automatic reload
         time.sleep(0.05)
         write(d, "ext.txt", "changed elsewhere\n")
-        k.send("X")
         k.send(k.CTRL("s"))
         assert "changed on disk" in k.lines()[-1], k.lines()[-1]
         k.send("n")
@@ -134,6 +134,67 @@ def save_warns_about_changes_made_elsewhere(d):
         k.send(k.CTRL("s"))
         k.send("y")
     assert read(d, "ext.txt") == "Xa\n"
+
+
+@test
+def unmodified_files_reload_when_changed_on_disk(d):
+    write(d, "r.txt", "".join("line %d\n" % i for i in range(1, 7)))
+    with Kilo(["r.txt"], cwd=d) as k:
+        k.keys(k.DOWN, k.DOWN, k.DOWN, k.RIGHT, k.RIGHT)
+        write(d, "r.txt", "CHANGED\n" + "".join("line %d\n" % i for i in range(2, 7)))
+        assert k.wait_until(lambda: k.lines()[0] == "1 CHANGED"), k.lines()[0]
+        assert "Reloaded r.txt" in k.lines()[-1], k.lines()[-1]
+        assert "(modified)" not in k.lines()[-2]
+        assert k.cursor() == (3, 4), k.cursor()          # stayed on line 4
+        k.send(k.CTRL("z"))                              # back to what we had
+        assert k.lines()[0] == "1 line 1" and "(modified)" in k.lines()[-2]
+
+
+@test
+def modified_files_are_left_alone_until_f5(d):
+    write(d, "m.txt", "disk one\n")
+    with Kilo(["m.txt"], cwd=d) as k:
+        k.send("my edit ")
+        write(d, "m.txt", "disk two\n")
+        assert k.wait_until(lambda: "changed on disk -- F5" in k.lines()[-1]), k.lines()[-1]
+        assert k.lines()[0] == "1 my edit disk one"      # untouched
+        k.send("\x1b[15~")                               # F5
+        assert k.lines()[0] == "1 disk two", k.lines()[0]
+        assert "(modified)" not in k.lines()[-2]
+        k.send(k.CTRL("z"))
+        assert k.lines()[0] == "1 my edit disk one", k.lines()[0]
+
+
+@test
+def reload_in_the_other_split_pane(d):
+    # a.txt's 12 lines need a wider line-number gutter than long.txt's one,
+    # so the two panes wrap at different widths
+    write(d, "a.txt", "aaa\n" * 12)
+    write(d, "long.txt", "short\n")
+    with Kilo(["a.txt", "long.txt"], cwd=d, cols=61, rows=8) as k:
+        k.send("\x1b\\")                      # split; right pane active
+        k.send("\x1b2")                         # right pane: long.txt
+        k.send("\x1b[1;3D")                     # back to the left: a.txt
+        write(d, "long.txt", "x" * 40 + "\n")   # wraps in a 30-column pane
+        right = lambda: [l[31:].rstrip() for l in k.screen.display]
+        assert k.wait_until(lambda: right()[0].startswith("1 xxx")), right()
+        assert right()[0] == "1 " + "x" * 28 and right()[1] == "  " + "x" * 12, right()[:2]
+
+
+@test
+def deleted_files_and_auto_reload_off(d):
+    write(d, "g.txt", "here\n")
+    with Kilo(["g.txt"], cwd=d) as k:
+        os.unlink(os.path.join(d, "g.txt"))
+        assert k.wait_until(lambda: "was deleted on disk" in k.lines()[-1]), k.lines()[-1]
+        assert k.lines()[0] == "1 here"
+        k.send(k.CTRL("s"))                               # saves it again
+    assert read(d, "g.txt") == "here\n"
+    write(d, ".kilorc", "auto-reload = no\n")
+    with Kilo(["g.txt"], cwd=d) as k:
+        write(d, "g.txt", "there\n")
+        assert k.wait_until(lambda: "changed on disk -- F5" in k.lines()[-1]), k.lines()[-1]
+        assert k.lines()[0] == "1 here"
 
 
 @test
@@ -1016,7 +1077,7 @@ def random_keys_do_not_crash(d):
             CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
             CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""',
             CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
-            ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17"]
+            ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)
