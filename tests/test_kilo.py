@@ -1236,7 +1236,8 @@ def random_keys_do_not_crash(d):
             CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""',
             CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
             ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~", CTRL_P, CTRL_T,
-            ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07"]
+            ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07",
+            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)
@@ -1246,6 +1247,87 @@ def random_keys_do_not_crash(d):
         assert k.alive(), "kilo exited"
         k.send(k.CTRL("s"))
         assert k.alive()
+
+
+@test
+def search_starts_at_the_cursor_and_wraps(d):
+    write(d, "s.txt", "cat one\ndog\ncat two\ndog\ncat three\n")
+    with Kilo(["s.txt"], cwd=d) as k:
+        k.keys(k.DOWN, k.DOWN, k.DOWN)
+        k.send(k.CTRL("f"))
+        k.send("cat\r")
+        assert k.cursor() == (4, 2), k.cursor()      # the next one, not the first
+        k.send(k.END)
+        k.send(k.CTRL("f"))
+        k.send("cat\r")
+        assert k.cursor() == (0, 2), k.cursor()      # none below: from the top
+
+
+# ---------------------------------------------------------------- macros ---
+
+F3 = "\x1bOR"
+F4 = "\x1bOS"
+SHIFT_F4 = "\x1b[1;2S"
+SHIFT_DOWN = "\x1b[1;2B"
+
+
+@test
+def macro_records_and_plays(d):
+    write(d, "m.txt", "alpha one\nbeta two\ngamma three\ndelta four\n")
+    with Kilo(["m.txt"], cwd=d) as k:
+        k.send(F3)
+        assert "REC" in k.lines()[-2], k.lines()[-2]
+        # wrap the first word in stars, then go to the next line
+        k.keys(k.HOME, '*', k.END, '*', k.DOWN, k.HOME)
+        k.send(F3)
+        assert "REC" not in k.lines()[-2]
+        assert "6 keys" in k.lines()[-1], k.lines()[-1]
+        k.send(F4)
+        assert k.lines()[1] == '2 *beta two*', k.lines()[1]
+        k.send(SHIFT_F4)
+        k.send("2\r")
+        assert [l[2:] for l in k.lines()[:4]] == [
+            '*alpha one*', '*beta two*', '*gamma three*', '*delta four*'], k.lines()[:4]
+        k.send(k.CTRL("z"))                        # both plays in one step
+        assert [l[2:] for l in k.lines()[:4]] == [
+            '*alpha one*', '*beta two*', 'gamma three', 'delta four'], k.lines()[:4]
+        assert "macro" in k.lines()[-1], k.lines()[-1]
+        k.send(k.CTRL("r"))                        # and redone in one
+        assert k.lines()[3] == '4 *delta four*', k.lines()[3]
+
+
+@test
+def macro_plays_on_each_selected_line(d):
+    write(d, "m.txt", "one\ntwo\nthree\nfour\nfive\n")
+    with Kilo(["m.txt"], cwd=d) as k:
+        # record: duplicate-ish edit that adds a line, to check line tracking
+        k.send(F3)
+        k.keys(k.END, "\r", "-")
+        k.send(F4)                                 # F4 also stops recording
+        assert [l[2:] for l in k.lines()[:3]] == ["one", "-", "two"], k.lines()[:3]
+        k.keys(k.DOWN, k.HOME, SHIFT_DOWN, SHIFT_DOWN)   # select "two" and "three"
+        k.send(F4)
+        assert "2 lines" in k.lines()[-1], k.lines()[-1]
+        k.send(k.CTRL("s"))
+    assert read(d, "m.txt") == "one\n-\ntwo\n-\nthree\n-\nfour\nfive\n", read(d, "m.txt")
+
+
+@test
+def macro_keeps_esc_apart_and_works_in_prompts(d):
+    write(d, "m.txt", "x foo y\nfoo\nfoo\n")
+    with Kilo(["m.txt"], cwd=d) as k:
+        k.send(F3)
+        k.send(k.CTRL("f"))
+        k.send("foo")
+        k.send("\r")
+        k.send("\x1b")                           # Esc on its own...
+        k.send("j")                                # ...then a plain "j", not Alt-J
+        k.send(k.END)
+        k.send(F3)
+        assert k.lines()[0].startswith("1 x jfoo"), k.lines()[0]
+        k.send(F4)
+        k.send(F4)
+        assert [l[2:] for l in k.lines()[:3]] == ["x jfoo y", "jfoo", "jfoo"], k.lines()[:3]
 
 
 # -------------------------------------------------------------- runner ---

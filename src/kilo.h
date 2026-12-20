@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.8.0"
+#define KILO_VERSION "0.9.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -70,6 +70,12 @@ enum editorKey {
     CTRL_END,
     CTRL_DEL,        /* delete the word after the cursor */
     F1_KEY,          /* help */
+    F3_KEY,          /* start / stop recording a macro */
+    F4_KEY,          /* play the macro */
+    SHIFT_F4_KEY,    /* play it a number of times */
+    F7_KEY,          /* compile */
+    F8_KEY,          /* next / previous compile error */
+    SHIFT_F8_KEY,
     F5_KEY,          /* reload the file from disk */
     SHIFT_HOME,      /* select to the start / end of the line */
     SHIFT_END,
@@ -163,6 +169,7 @@ struct undoTransaction {
     int ncx, ncy;  /* cursor after the change */
     int typing;    /* plain typing run: later typing may continue it */
     int committed; /* has already counted towards undo_seq once */
+    long group;    /* nonzero: made by one macro playback, undone together */
 };
 
 struct undoStack {
@@ -262,6 +269,8 @@ struct editorConfig {
     int auto_reload;              /* reload unmodified files changed on disk */
     int save_place;               /* reopen files where the cursor was */
     int prev_key;                 /* the key before the one being handled */
+    long undo_group;              /* nonzero while a macro plays: tags its
+                                     changes so Ctrl-Z undoes them together */
 };
 
 extern struct editorConfig E;
@@ -473,6 +482,16 @@ void editorJumpRecord(void);
 void editorJumpRecordAt(int cy, int cx);
 void editorJumpBack(void);
 void editorJumpForward(void);
+
+/* macro.c -- Keyboard macros: record keys (F3), play them back (F4) */
+int editorMacroRecording(void);
+void editorMacroKeyStart(void);
+void editorMacroRecordByte(char c);
+void editorMacroDropKey(void);
+int editorMacroFeed(char *c, int key_start);
+void editorMacroStartStop(void);
+void editorMacroPlay(void);
+void editorMacroRepeat(void);
 
 /* help.c -- The F1 help screen: every key on one scrollable page */
 void editorDrawHelp(void);

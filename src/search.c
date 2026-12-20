@@ -61,6 +61,10 @@ static void findFreeState(void) {
     find_last_tracked = -1;
 }
 
+/* where the search started: the first match shown is the first one at or
+   after it, wrapping round to the top */
+static int find_origin_cy, find_origin_cx;
+
 static void editorFindCallback(char *query, int key) {
     static int last_match = -1;
     static int direction = 1;
@@ -126,6 +130,18 @@ static void editorFindCallback(char *query, int key) {
     if (re_ok) regfree(&re);
 
     if (find_n > 0) {
+        if (last_match == -1) {
+            int orx = 0;
+            if (find_origin_cy < CB->numrows)
+                orx = editorRowCxToRx(&CB->row[find_origin_cy], find_origin_cx);
+            int first = 0;
+            while (first < find_n &&
+                   (find_rows[first] < find_origin_cy ||
+                    (find_rows[first] == find_origin_cy && find_rx0[first] < orx)))
+                first++;
+            if (first == find_n) first = 0;   /* none below: wrap to the top */
+            last_match = first - 1;
+        }
         int cur = last_match + direction;
         if (cur < 0) cur = find_n - 1;
         else if (cur >= find_n) cur = 0;
@@ -149,6 +165,8 @@ void editorFind(void) {
     int saved_coloff = CB->coloff;
     int saved_rowoff = CB->rowoff;
     int saved_segoff = CB->segoff;
+    find_origin_cy = saved_cy;
+    find_origin_cx = saved_cx;
 
     E.prompt_alt_key = CTRL_KEY('f');
     E.prompt_switched = 0;

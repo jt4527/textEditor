@@ -213,6 +213,18 @@ void editorProcessKeypress(void) {
             editorShowHelp();
             break;
 
+        case F3_KEY:
+            editorMacroStartStop();
+            break;
+
+        case F4_KEY:
+            editorMacroPlay();
+            break;
+
+        case SHIFT_F4_KEY:
+            editorMacroRepeat();
+            break;
+
         case F5_KEY:
             editorReloadCurrent();
             break;

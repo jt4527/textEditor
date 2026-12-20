@@ -71,9 +71,15 @@ void enableRawMode(void) {
    signals. Returns 0 if `idle` is 0 and nothing arrived within ~0.1s. */
 static int sync_pending = 0;   /* the test harness's "done yet?" is waiting */
 static int readByte(char *c, int idle) {
+    /* a keyboard macro being played back comes first */
+    int fed = editorMacroFeed(c, idle);
+    if (fed >= 0) return fed;
     for (;;) {
         int nread = read(STDIN_FILENO, c, 1);
-        if (nread == 1) return 1;
+        if (nread == 1) {
+            editorMacroRecordByte(*c);
+            return 1;
+        }
         if (nread == -1 && errno != EAGAIN && errno != EINTR) die("read");
         if (!idle) return 0;
         editorIdle();
@@ -117,6 +123,7 @@ static int testSync(void) {
 
 int editorReadKey(void) {
     char c;
+    editorMacroKeyStart();    /* a new key, for a macro being recorded */
     readByte(&c, 1);
 
     if (c == '\x1b') {
@@ -159,6 +166,12 @@ int editorReadKey(void) {
                         case 1: case 7: return HOME_KEY;
                         case 3: return (p2 == 5) ? CTRL_DEL : DEL_KEY;
                         case 11: return F1_KEY;
+                        case 13: return F3_KEY;
+                        case 14: return F4_KEY;
+                        case 26: return SHIFT_F4_KEY;   /* rxvt */
+                        case 18: return F7_KEY;
+                        case 19: return (p2 == 2) ? SHIFT_F8_KEY : F8_KEY;
+                        case 34: return SHIFT_F8_KEY;   /* rxvt */
                         case 15: return F5_KEY;
                         case 17: return F6_KEY;
                         case 4: case 8: return END_KEY;
@@ -193,6 +206,10 @@ int editorReadKey(void) {
                     return (p2 == 5) ? CTRL_END : (p2 == 2) ? SHIFT_END : END_KEY;
                 } else if (final_byte == 'P' && p1 == 1) {
                     return F1_KEY; /* \x1b[1;<mods>P */
+                } else if (final_byte == 'R' && p1 == 1) {
+                    return F3_KEY;
+                } else if (final_byte == 'S' && p1 == 1) {
+                    return (p2 == 2) ? SHIFT_F4_KEY : F4_KEY; /* \x1b[1;2S */
                 } else if (final_byte == 'n' && p1 == 5 && testSync()) {
                     /* Test hook (only with KILO_TEST_SYNC set): the test
                        harness asks "done yet?" after sending keys. It is
@@ -200,6 +217,7 @@ int editorReadKey(void) {
                        every earlier key and any work left over (like a
                        postponed search) has been done and drawn. */
                     sync_pending = 1;
+                    editorMacroDropKey();   /* never part of a macro */
                     return editorReadKey();
                 }
                 return '\x1b';
@@ -220,6 +238,8 @@ int editorReadKey(void) {
                 case 'H': return HOME_KEY;
                 case 'F': return END_KEY;
                 case 'P': return F1_KEY;
+                case 'R': return F3_KEY;
+                case 'S': return F4_KEY;
             }
         } else {
             /* Escape followed by another byte: treat it as Alt-<byte>. */

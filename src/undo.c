@@ -134,7 +134,8 @@ void editorBeginTransaction(int typing, int may_reuse) {
 
     if (may_reuse && typing && CB->undo.count > 0) {
         struct undoTransaction *t = CB->undo.items[CB->undo.count - 1];
-        if (t->typing && t->ncy == CB->cy && t->ncx == CB->cx) {
+        if (t->typing && t->ncy == CB->cy && t->ncx == CB->cx &&
+            t->group == E.undo_group) {
             editorUndoStackPop(&CB->undo);
             E.txn = t;
             return;
@@ -151,6 +152,7 @@ void editorBeginTransaction(int typing, int may_reuse) {
     t->ncy = 0;
     t->typing = typing;
     t->committed = 0;
+    t->group = E.undo_group;
     E.txn = t;
 }
 
@@ -235,37 +237,42 @@ static void editorApplyTransaction(struct undoTransaction *t, int undoing) {
     editorRecomputeSyntaxAll();
 }
 
-void editorUndo(void) {
-    struct undoTransaction *t = editorUndoStackPop(&CB->undo);
+/* Undo (or redo) one step: a transaction, or every transaction made by
+   one macro playback. While a macro is playing, one transaction at a time,
+   exactly as when it was recorded. */
+static void undoRedo(int undoing) {
+    struct undoStack *from = undoing ? &CB->undo : &CB->redo;
+    struct undoStack *to = undoing ? &CB->redo : &CB->undo;
+    struct undoTransaction *t = editorUndoStackPop(from);
     if (t == NULL) {
-        editorSetStatusMessage("Nothing to undo");
+        editorSetStatusMessage(undoing ? "Nothing to undo" : "Nothing to redo");
         return;
     }
-    E.in_undo = 1;
-    editorApplyTransaction(t, 1);
-    E.in_undo = 0;
-    editorUndoStackPush(&CB->redo, t);
-    CB->undo_seq--;
-    CB->change_count++;
-    editorSetStatusMessage("Undid %d change%s",
-                           t->nrecords, t->nrecords == 1 ? "" : "s");
+    long group = E.undo_group ? 0 : t->group;
+    int steps = 0, changes = 0;
+    for (;;) {
+        E.in_undo = 1;
+        editorApplyTransaction(t, undoing);
+        E.in_undo = 0;
+        editorUndoStackPush(to, t);
+        CB->undo_seq += undoing ? -1 : 1;
+        CB->change_count++;
+        steps++;
+        changes += t->nrecords;
+        if (group == 0 || from->count == 0 || from->items[from->count - 1]->group != group)
+            break;
+        t = editorUndoStackPop(from);
+    }
+    if (group && steps > 1)
+        editorSetStatusMessage("%s a macro's %d changes", undoing ? "Undid" : "Redid",
+                               changes);
+    else
+        editorSetStatusMessage("%s %d change%s", undoing ? "Undid" : "Redid",
+                               changes, changes == 1 ? "" : "s");
 }
 
-void editorRedo(void) {
-    struct undoTransaction *t = editorUndoStackPop(&CB->redo);
-    if (t == NULL) {
-        editorSetStatusMessage("Nothing to redo");
-        return;
-    }
-    E.in_undo = 1;
-    editorApplyTransaction(t, 0);
-    E.in_undo = 0;
-    editorUndoStackPush(&CB->undo, t);
-    CB->undo_seq++;
-    CB->change_count++;
-    editorSetStatusMessage("Redid %d change%s",
-                           t->nrecords, t->nrecords == 1 ? "" : "s");
-}
+void editorUndo(void) { undoRedo(1); }
+void editorRedo(void) { undoRedo(0); }
 
 /* "Modified" means: the journal position differs from the last save, so
    undoing back to the saved state clears the (modified) flag. */

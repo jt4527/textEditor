@@ -101,7 +101,8 @@ Keys
     Ctrl-S        save (prompts for a name for unnamed buffers)
     F5            reload the file from disk (Ctrl-Z undoes)
     Ctrl-Q        quit (press repeatedly when there are unsaved changes)
-    Ctrl-F        incremental search -- regex-aware (arrows move between matches)
+    Ctrl-F        incremental search from the cursor -- regex-aware (arrows
+                  move between matches)
     Ctrl-\ / Alt-R  find and replace (see below)
     Alt-Shift-F   search in all files (or press Ctrl-F twice; see below)
     Ctrl-G        go to a specific line number
@@ -325,6 +326,18 @@ Borrowed from Emacs
     Alt-, / Alt-. jump back / forward through the places you jumped from:
                   searches, Ctrl-G, Ctrl-Home/End, opening a file or a
                   search result, switching buffer -- across files
+
+Keyboard macros
+
+    F3            start recording (the status bar shows REC); F3 or F4 stops
+    F4            play the macro; with several lines selected, play it once
+                  on each of them, starting at the beginning of the line
+    Shift-F4      play it a number of times
+
+A macro is the keys you pressed, so anything works in one -- searches,
+prompts, the file picker, switching files. Each playback (however many
+times it runs) is undone by one Ctrl-Z. A typical use: record "search for
+X, change it, move on", then play it 20 times.
 
 Files open where you left them: kilo remembers the cursor position of the
 last 300 files (in `~/.local/state/kilo/places`, next to the recent-files

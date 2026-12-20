@@ -87,6 +87,7 @@ static int editorHistoryReadStack(FILE *fp, struct undoStack *st) {
         t->ncx = ncx; t->ncy = ncy;
         t->typing = typing;
         t->committed = committed;
+        t->group = 0;     /* macro groups are not kept between sessions */
 
         for (int j = 0; j < nrec; j++) {
             int op, idx, alen, blen;

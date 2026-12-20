@@ -403,6 +403,7 @@ static void editorDrawStatusBar(struct abuf *ab, int focused) {
 
     char pre[64];
     pre[0] = '\0';
+    if (editorMacroRecording()) strcat(pre, "REC ");
     if (E.modal) {
         strcat(pre, (E.mode == MODE_INSERT) ? "-- INSERT -- " : "-- NORMAL -- ");
     }
