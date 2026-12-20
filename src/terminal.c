@@ -70,10 +70,26 @@ void enableRawMode(void) {
    expiring status messages), write recovery files, and act on termination
    signals. Returns 0 if `idle` is 0 and nothing arrived within ~0.1s. */
 static int sync_pending = 0;   /* the test harness's "done yet?" is waiting */
+/* Keys read early (while a command ran) and given back. */
+static char unread[256];
+static int unread_len = 0, unread_pos = 0;
+
+void editorUnreadBytes(const char *s, int n) {
+    if (unread_pos == unread_len) unread_pos = unread_len = 0;
+    if (n > (int)sizeof(unread) - unread_len) n = sizeof(unread) - unread_len;
+    memcpy(unread + unread_len, s, n);
+    unread_len += n;
+}
+
 static int readByte(char *c, int idle) {
     /* a keyboard macro being played back comes first */
     int fed = editorMacroFeed(c, idle);
     if (fed >= 0) return fed;
+    if (unread_pos < unread_len) {
+        *c = unread[unread_pos++];
+        editorMacroRecordByte(*c);
+        return 1;
+    }
     for (;;) {
         int nread = read(STDIN_FILENO, c, 1);
         if (nread == 1) {

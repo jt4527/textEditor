@@ -463,6 +463,10 @@ void editorSearchFiles(const char *start);
 void editorListBar(struct abuf *ab, const char *text);
 int editorListText(struct abuf *ab, const char *s, int len, int maxcols);
 
+/* filter.c -- Send the selection (or the file) through a shell command */
+void editorFilter(void);
+void editorUnreadBytes(const char *s, int n);
+
 /* compile.c -- Run a build command and jump to the errors it reports */
 void editorDrawCompile(void);
 void editorCompile(void);

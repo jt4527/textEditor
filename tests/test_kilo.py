@@ -1237,7 +1237,7 @@ def random_keys_do_not_crash(d):
             CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
             ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~", CTRL_P, CTRL_T,
             ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07",
-            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S", "\x1b[19~", "\x1b[19;2~"]
+            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S", "\x1b[19~", "\x1b[19;2~", "\x1b|"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)
@@ -1399,6 +1399,69 @@ def compile_saves_first_runs_again_and_stops(d):
         assert time.time() - t0 < 3
         k.send("\x1b")
         assert k.lines()[0].startswith("1 new old"), k.lines()[0]
+
+
+# ---------------------------------------------------------------- filter ---
+
+ALT_PIPE = "\x1b|"
+
+
+@test
+def filter_selection_and_file_through_commands(d):
+    write(d, "f.txt", "head\npear\napple\npear\nfig\ntail \u00e9t\u00e9\n")
+    with Kilo(["f.txt"], cwd=d, cols=80) as k:
+        k.keys(k.DOWN, SHIFT_DOWN, SHIFT_DOWN, SHIFT_DOWN, SHIFT_DOWN)   # 4 whole lines
+        k.send(ALT_PIPE)
+        assert "Filter the selection" in k.lines()[-1], k.lines()[-1]
+        k.send("sort\r")
+        assert [l[2:] for l in k.lines()[:6]] == ["head", "apple", "fig", "pear", "pear",
+                                                  "tail \u00e9t\u00e9"], k.lines()[:6]
+        assert "4 lines out" in k.lines()[-1], k.lines()[-1]
+        k.send(ALT_PIPE)                           # still selected: chain another
+        assert "(Enter: sort)" in k.lines()[-1], k.lines()[-1]
+        k.send("uniq\r")
+        assert [l[2:] for l in k.lines()[:5]] == ["head", "apple", "fig", "pear",
+                                                  "tail \u00e9t\u00e9"], k.lines()[:5]
+        k.send(k.ESC)
+        # part of a line: no newline added or lost
+        k.keys(CTRL_HOME, k.RIGHT, SHIFT_END)
+        k.send(ALT_PIPE)
+        k.send("tr a-z A-Z\r")
+        assert k.lines()[0] == "1 hEAD", k.lines()[0]
+        # a failing command changes nothing and says why
+        k.send(ALT_PIPE)
+        k.send("echo oops >&2; exit 3\r")
+        assert "oops (exit 3) -- nothing changed" in k.lines()[-1], k.lines()[-1]
+        # the whole file; the cursor stays on its line
+        k.keys(k.ESC, CTRL_END, k.UP)
+        k.send(ALT_PIPE)
+        assert "Filter the whole file" in k.lines()[-1], k.lines()[-1]
+        k.send("tac\r")
+        assert [l[2:] for l in k.lines()[:5]] == ["tail \u00e9t\u00e9", "pear", "fig",
+                                                  "apple", "hEAD"], k.lines()[:5]
+        assert k.cursor()[0] == 3, k.cursor()
+        k.send(k.CTRL("z"))                        # one step each
+        k.send(k.CTRL("z"))
+        k.send(k.CTRL("s"))
+    assert read(d, "f.txt") == "head\napple\nfig\npear\ntail \u00e9t\u00e9\n", read(d, "f.txt")
+
+
+@test
+def filter_can_be_stopped_and_empty_output_works(d):
+    write(d, "f.txt", "a\nb\n")
+    with Kilo(["f.txt"], cwd=d, cols=80) as k:
+        k.send(ALT_PIPE)
+        k.send("sleep 30\r", sync=False)
+        time.sleep(0.5)
+        t0 = time.time()
+        k.send("\x1b")
+        assert "Stopped -- nothing changed" in k.lines()[-1], k.lines()[-1]
+        assert time.time() - t0 < 3
+        k.send(ALT_PIPE)
+        k.send("true\r")                          # no output: an empty file
+        assert k.lines()[0].strip() in ("", "1", "~"), k.lines()[0]
+        k.send(k.CTRL("s"))
+    assert read(d, "f.txt") == "", repr(read(d, "f.txt"))
 
 
 # -------------------------------------------------------------- runner ---

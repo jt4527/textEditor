@@ -339,6 +339,20 @@ prompts, the file picker, switching files. Each playback (however many
 times it runs) is undone by one Ctrl-Z. A typical use: record "search for
 X, change it, move on", then play it 20 times.
 
+Filtering through a command
+
+    Alt-|         send the selection -- or the whole file, if nothing is
+                  selected -- through a shell command; what it prints
+                  replaces the text
+
+Any program that reads text and writes text works: `sort`, `sort -u`,
+`uniq -c`, `column -t`, `fmt -w 60`, `tr a-z A-Z`, `jq .`, `python3 -m
+json.tool`, `gofmt`, `black -q -`, `sql-formatter`... The output stays
+selected, so you can run another filter on it straight away, and Enter on
+an empty answer repeats the last command. If the command fails, nothing
+changes and its error message is shown; Esc stops a slow one; one Ctrl-Z
+undoes it.
+
 Compiling
 
     F7            save every modified file and run the build; the output

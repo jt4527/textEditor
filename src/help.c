@@ -39,6 +39,8 @@ static const char *help_text[] = {
     "  Alt-Q             rewrap the paragraph or comment to the wrap column",
     "  Alt-U / L / C     upper / lower / capitalise the word or selection",
     "  Ctrl-T            swap the two characters around the cursor",
+    "  Alt-|             send the selection (or the file) through a command",
+    "                    (sort, uniq, jq ., gofmt...): the output replaces it",
     "",
     "KEYBOARD MACROS",
     "  F3                start / stop recording (REC in the status bar)",
