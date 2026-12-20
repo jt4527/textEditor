@@ -91,6 +91,7 @@ static struct command commands[] = {
     T("Theme: night", themeNight, NULL),
     T("Theme: paper", themePaper, NULL),
     T("Theme: mono", themeMono, NULL),
+    T("Tetris", editorTetris, NULL),
 };
 
 #define NCOMMANDS ((int)(sizeof(commands) / sizeof(commands[0])))

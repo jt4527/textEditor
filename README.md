@@ -357,6 +357,11 @@ numbers, show whitespace, trim on save, auto-pairs, auto-indent, Tab
 inserting spaces, the mouse -- and the colour themes. Commands you used
 recently come first. It's also a good way to find out what kilo can do.
 
+And, because Emacs has one: Alt-X `tetris`. Left/Right move, Up or x
+rotate (z the other way), Down drops faster, Space drops, p pauses. Esc
+goes back to your files with the game paused -- Alt-X Tetris again picks
+it up where you left it. Your best score is kept between sessions.
+
 Keyboard macros
 
     F3            start recording (the status bar shows REC); F3 or F4 stops

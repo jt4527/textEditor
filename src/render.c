@@ -531,6 +531,10 @@ void editorRefreshScreen(void) {
         editorDrawMenu();
         return;
     }
+    if (E.tetris_open) {
+        editorDrawTetris();
+        return;
+    }
     int full = E.screencols;
     int rows = E.screenrows + 1;          /* text lines + the status bar */
     struct abuf *mine = calloc(rows, sizeof(struct abuf));

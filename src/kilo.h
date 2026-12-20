@@ -279,6 +279,7 @@ struct editorConfig {
     int save_place;               /* reopen files where the cursor was */
     int compile_open;             /* the compile screen (F7) is showing */
     int menu_open;                /* the command menu (Alt-X) is showing */
+    int tetris_open;              /* ... and so is Tetris */
     char *compile_command;        /* compile-command from the config */
     int prev_key;                 /* the key before the one being handled */
     long undo_group;              /* nonzero while a macro plays: tags its
@@ -486,6 +487,11 @@ void editorOsc52Copy(const char *data, int len);
 /* filter.c -- Send the selection (or the file) through a shell command */
 void editorFilter(void);
 void editorUnreadBytes(const char *s, int n, int record);
+
+/* tetris.c -- Alt-X Tetris, because Emacs has one */
+void editorDrawTetris(void);
+void editorTetris(void);
+char *editorStatePath(const char *name, int create);
 
 /* menu.c -- Alt-X: every command in a list you can search */
 void editorDrawMenu(void);

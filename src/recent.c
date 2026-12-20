@@ -12,9 +12,9 @@ static char *recent[RECENT_MAX];
 static int nrecent = 0;
 static int loaded = 0;
 
-/* Path of the list file (malloc'd), or NULL if there is no home folder.
-   With create set, also make the folders leading to it. */
-static char *recentPath(int create) {
+/* Path of a file in kilo's state folder (malloc'd), or NULL if there is
+   no home folder. With create set, also make the folders leading to it. */
+char *editorStatePath(const char *name, int create) {
     const char *state = getenv("XDG_STATE_HOME");
     const char *home = getenv("HOME");
     char dir[PATH_MAX];
@@ -35,9 +35,13 @@ static char *recentPath(int create) {
         }
         mkdir(dir, 0700);
     }
-    char *path = malloc(strlen(dir) + strlen("/recent-files") + 1);
-    sprintf(path, "%s/recent-files", dir);
+    char *path = malloc(strlen(dir) + strlen(name) + 2);
+    sprintf(path, "%s/%s", dir, name);
     return path;
+}
+
+static char *recentPath(int create) {
+    return editorStatePath("recent-files", create);
 }
 
 static void recentLoad(void) {

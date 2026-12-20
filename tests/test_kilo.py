@@ -1594,6 +1594,59 @@ def command_menu_inside_a_macro(d):
         assert [l[2:] for l in k.lines()[:5]] == ["a", "a", "b", "b", "c"], k.lines()[:5]
 
 
+# ---------------------------------------------------------------- tetris ---
+
+def start_tetris(k):
+    k.send(ALT_X)
+    k.send("tetris\r")
+    assert "T E T R I S" in k.screen_text(), k.screen_text()
+
+
+@test
+def tetris_clears_lines_and_keeps_the_best_score(d):
+    write(d, "t.txt", "my file\n")
+    with Kilo(["t.txt"], cwd=d, cols=70, rows=24,
+              env={"KILO_TETRIS_PIECES": "OOOOO"}) as k:
+        start_tetris(k)
+        L, R = k.LEFT, k.RIGHT
+        for moves in ([L] * 4, [L] * 2, [], [R] * 2, [R] * 4):  # five Os side by side
+            k.keys(*moves)
+            k.send(" ")
+        screen = k.screen_text()
+        assert "Lines  2" in screen, screen          # two full lines cleared
+        assert "[]" in screen                        # the next piece's ghost
+        k.send("\x1b")                             # back to the file, game paused
+        assert k.lines()[0] == "1 my file", k.lines()[0]
+        assert "paused" in k.lines()[-1], k.lines()[-1]
+        start_tetris(k)
+        assert "PAUSED" in k.screen_text()
+        k.send("\x1b")
+    best = read(d, ".local/state/kilo/tetris-high")
+    assert int(best) >= 300, best
+
+
+@test
+def tetris_game_over_and_again(d):
+    with Kilo([], cwd=d, cols=70, rows=24, env={"KILO_TETRIS_PIECES": "O" * 12}) as k:
+        start_tetris(k)
+        for _ in range(10):                          # stack them up to the top
+            k.send(" ")
+        assert "GAME  OVER" in k.screen_text(), k.screen_text()
+        k.send("\r")                                # a new game
+        assert "GAME  OVER" not in k.screen_text()
+        assert "Score  0" in k.screen_text(), k.screen_text()
+
+
+@test
+def tetris_in_a_small_window(d):
+    with Kilo([], cwd=d, cols=40, rows=12) as k:
+        start_tetris_small = lambda: (k.send(ALT_X), k.send("tetris\r"))
+        start_tetris_small()
+        assert "too small" in k.screen_text(), k.screen_text()
+        k.send("\x1b")
+        assert k.alive()
+
+
 # -------------------------------------------------------------- runner ---
 
 def main():
