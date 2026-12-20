@@ -106,6 +106,12 @@ enum editorStyleExtra {
 #define HL_HYPHEN_WORDS      (1<<7) /* "-" is part of words (COBOL's END-IF) */
 #define HL_FIXED_FORM_COMMENTS (1<<8) /* "*" or "/" in column 7 makes the line a
                                          comment (fixed-format COBOL) */
+#define HL_NO_SQ_STRINGS     (1<<9)  /* ' doesn't start a string (Lisp: 'x) */
+#define HL_NO_DQ_STRINGS     (1<<10) /* " doesn't start a string (Pascal) */
+#define HL_NO_ESCAPES        (1<<11) /* backslash is an ordinary character in
+                                        strings (Pascal 'C:\', Ada, BASIC) */
+#define HL_SPACE_WORDS       (1<<12) /* only spaces separate words, so
+                                        punctuation can be a keyword (Forth) */
 
 /* erow.hl_open_string values for triple-quoted strings (plain strings use
    the quote character itself) */
@@ -125,6 +131,11 @@ struct editorSyntax {
     char *multiline_comment_start;
     char *multiline_comment_end;
     int flags;
+    /* optional second markers (left out = none): BASIC has ' and REM,
+       Pascal has { } and (* *) */
+    char *singleline_comment_start2;
+    char *multiline_comment_start2;
+    char *multiline_comment_end2;
 };
 
 /* Undo/redo: text changes are journalled as row-level operations, grouped
@@ -164,7 +175,8 @@ typedef struct erow {
     char *chars;
     char *render;
     unsigned char *hl;
-    int hl_open_comment;
+    int hl_open_comment; /* block comment carried to the next row: 0 none,
+                            1 the first kind, 2 the second kind */
     int hl_open_string; /* quote char of a string carried to the next row (0 = none) */
     int nwrap;   /* number of display segments this row is split into */
     int *wrap;   /* render offset at which each segment starts (NULL if wrap off) */

@@ -372,69 +372,257 @@ char *COBOL_HL_keywords[] = {
     "BLANK|", "POINTER|", "INDEX|", "SYNC|", "SYNCHRONIZED|", NULL
 };
 
+/* The old languages. Forth words can be punctuation, and comments start
+   with a word of their own: \ to the end of the line, ( ... ) inline. */
+char *PAS_HL_extensions[] = { ".pas", ".pp", ".dpr", ".lpr", NULL };
+char *PAS_HL_keywords[] = {
+    "and", "array", "as", "asm", "begin", "case", "class", "const",
+    "constructor", "destructor", "div", "do", "downto", "else", "end",
+    "except", "exports", "file", "finalization", "finally", "for", "function",
+    "goto", "if", "implementation", "in", "inherited", "initialization",
+    "inline", "interface", "is", "label", "library", "mod", "nil", "not",
+    "object", "of", "on", "operator", "or", "out", "packed", "procedure",
+    "program", "property", "raise", "record", "repeat", "resourcestring",
+    "set", "shl", "shr", "then", "threadvar", "to", "try", "type", "unit",
+    "until", "uses", "var", "while", "with", "xor", "true", "false",
+    "integer|", "cardinal|", "longint|", "shortint|", "smallint|", "byte|",
+    "word|", "int64|", "real|", "double|", "single|", "extended|", "boolean|",
+    "char|", "string|", "ansistring|", "widechar|", "pointer|", NULL
+};
+
+char *ADA_HL_extensions[] = { ".adb", ".ads", ".ada", NULL };
+char *ADA_HL_keywords[] = {
+    "abort", "abs", "abstract", "accept", "access", "aliased", "all", "and",
+    "array", "at", "begin", "body", "case", "constant", "declare", "delay",
+    "delta", "digits", "do", "else", "elsif", "end", "entry", "exception",
+    "exit", "for", "function", "generic", "goto", "if", "in", "interface",
+    "is", "limited", "loop", "mod", "new", "not", "null", "of", "or",
+    "others", "out", "overriding", "package", "pragma", "private",
+    "procedure", "protected", "raise", "range", "record", "rem", "renames",
+    "requeue", "return", "reverse", "select", "separate", "some", "subtype",
+    "synchronized", "tagged", "task", "terminate", "then", "type", "until",
+    "use", "when", "while", "with", "xor", "true", "false", "Integer|",
+    "Natural|", "Positive|", "Float|", "Long_Float|", "Boolean|",
+    "Character|", "String|", "Duration|", NULL
+};
+
+char *LISP_HL_extensions[] = { ".lisp", ".lsp", ".cl", ".el", ".scm", ".ss", ".rkt", ".clj", ".cljs", ".cljc", ".edn", NULL };
+char *LISP_HL_keywords[] = {
+    "defun", "defmacro", "defvar", "defparameter", "defconstant", "defstruct",
+    "defclass", "defmethod", "defgeneric", "define", "define-syntax",
+    "define-record-type", "defn", "defn-", "def", "ns", "let", "let*",
+    "letrec", "flet", "labels", "lambda", "fn", "if", "when", "unless",
+    "cond", "case", "and", "or", "not", "progn", "prog1", "begin", "do",
+    "dolist", "dotimes", "loop", "setq", "setf", "set!", "quote",
+    "quasiquote", "unquote", "function", "apply", "funcall", "mapcar", "map",
+    "filter", "reduce", "car", "cdr", "cons", "list", "append", "nil", "t",
+    "else", "values", "handler-case", "unwind-protect", "require", "provide",
+    "import", "in-package", "#t|", "#f|", "true|", "false|", NULL
+};
+
+char *BAS_HL_extensions[] = { ".bas", ".bi", ".vb", ".vbs", ".frm", NULL };
+char *BAS_HL_keywords[] = {
+    "and", "as", "by", "call", "case", "cls", "const", "data", "declare",
+    "def", "dim", "do", "else", "elseif", "end", "exit", "for", "function",
+    "gosub", "goto", "if", "input", "let", "line", "loop", "mod", "next",
+    "not", "on", "open", "or", "print", "randomize", "read", "redim",
+    "restore", "return", "select", "shared", "step", "stop", "sub", "then",
+    "to", "type", "until", "wend", "while", "with", "xor", "true", "false",
+    "sleep", "locate", "color", "screen", "width", "close", "get", "put",
+    "write", "public", "private", "static", "byval", "byref", "option",
+    "explicit", "set", "new", "nothing", "me", "class", "property", "imports",
+    "module", "integer|", "long|", "single|", "double|", "string|",
+    "boolean|", "byte|", "variant|", "object|", "date|", "currency|",
+    "short|", NULL
+};
+
+char *FORTH_HL_extensions[] = { ".fs", ".fth", ".4th", ".forth", NULL };
+char *FORTH_HL_keywords[] = {
+    ":", ";", "if", "else", "then", "begin", "until", "while", "repeat",
+    "again", "do", "?do", "loop", "+loop", "leave", "i", "j", "exit",
+    "recurse", "variable", "constant", "value", "to", "create", "does>",
+    "allot", "cells", "cell+", "here", ",", "c,", "@", "!", "c@", "c!", "+!",
+    "dup", "?dup", "drop", "swap", "over", "rot", "-rot", "nip", "tuck",
+    "pick", "roll", "2dup", "2drop", "2swap", "2over", ".", ".s", ".r", "u.",
+    "cr", "emit", "space", "spaces", "type", "key", "accept", "immediate",
+    "postpone", "[", "]", "[']", "'", "execute", "literal", "and", "or",
+    "xor", "invert", "negate", "abs", "min", "max", "mod", "/mod", "*/", "=",
+    "<", ">", "<>", "0=", "0<", "0>", "+", "-", "*", "/", "1+", "1-", "2*",
+    "2/", "true|", "false|", NULL
+};
+
+char *ASM_HL_extensions[] = { ".asm", ".nasm", NULL };
+char *ASM_HL_keywords[] = {
+    "mov", "movzx", "movsx", "movq", "movl", "movw", "movb", "lea", "push",
+    "pop", "call", "ret", "jmp", "je", "jne", "jz", "jnz", "jg", "jge", "jl",
+    "jle", "ja", "jae", "jb", "jbe", "jc", "jnc", "js", "jns", "cmp", "test",
+    "and", "or", "xor", "not", "neg", "inc", "dec", "add", "sub", "imul",
+    "mul", "idiv", "div", "shl", "shr", "sal", "sar", "rol", "ror", "nop",
+    "int", "syscall", "hlt", "leave", "enter", "cld", "std", "rep", "repe",
+    "repne", "movsb", "movsd", "stosb", "stosd", "lodsb", "loop", "cmove",
+    "cmovne", "sete", "setne", "cpuid", "cqo", "cdq", "cbw", "xchg", "bt",
+    "bts", "btr", "ldr", "str", "ldp", "stp", "ldrb", "strb", "adr", "adrp",
+    "b", "bl", "blr", "br", "bx", "cbz", "cbnz", "tbz", "tbnz", "svc", "mrs",
+    "msr", "subs", "adds", "cmn", "csel", "cset", "madd", "msub", "udiv",
+    "sdiv", "lsl", "lsr", "asr", "orr", "eor", "mvn", "movk", "movz", "beq",
+    "bne", "bgt", "blt", "bge", "ble", "bhi", "blo", "section", "segment",
+    "global", "extern", "bits", "org", "db", "dw", "dd", "dq", "dt", "resb",
+    "resw", "resd", "resq", "times", "equ", "incbin", "define", "macro",
+    "endmacro", "include", "proc", "endp", "rax|", "rbx|", "rcx|", "rdx|",
+    "rsi|", "rdi|", "rbp|", "rsp|", "rip|", "eax|", "ebx|", "ecx|", "edx|",
+    "esi|", "edi|", "ebp|", "esp|", "eip|", "ax|", "cx|", "dx|", "si|", "di|",
+    "bp|", "sp|", "al|", "ah|", "bh|", "cl|", "ch|", "dl|", "dh|", "cs|",
+    "ds|", "es|", "fs|", "gs|", "ss|", "r0|", "r1|", "r2|", "r3|", "r4|",
+    "r5|", "r6|", "r7|", "r8|", "r9|", "r10|", "r11|", "r12|", "r13|", "r14|",
+    "r15|", "x0|", "x1|", "x2|", "x3|", "x4|", "x5|", "x6|", "x7|", "x8|",
+    "x9|", "x10|", "x11|", "x12|", "x13|", "x14|", "x15|", "x16|", "x17|",
+    "x18|", "x19|", "x20|", "x21|", "x22|", "x23|", "x24|", "x25|", "x26|",
+    "x27|", "x28|", "x29|", "x30|", "w0|", "w1|", "w2|", "w3|", "w4|", "w5|",
+    "w6|", "w7|", "w8|", "w9|", "w10|", "w11|", "w12|", "w13|", "w14|",
+    "w15|", "w16|", "w17|", "w18|", "w19|", "w20|", "w21|", "w22|", "w23|",
+    "w24|", "w25|", "w26|", "w27|", "w28|", "w29|", "w30|", "lr|", "pc|",
+    "xzr|", "wzr|", NULL
+};
+
+char *GAS_HL_extensions[] = { ".s", ".S", NULL };
+char *GAS_HL_keywords[] = {
+    "mov", "movzx", "movsx", "movq", "movl", "movw", "movb", "lea", "push",
+    "pop", "call", "ret", "jmp", "je", "jne", "jz", "jnz", "jg", "jge", "jl",
+    "jle", "ja", "jae", "jb", "jbe", "jc", "jnc", "js", "jns", "cmp", "test",
+    "and", "or", "xor", "not", "neg", "inc", "dec", "add", "sub", "imul",
+    "mul", "idiv", "div", "shl", "shr", "sal", "sar", "rol", "ror", "nop",
+    "int", "syscall", "hlt", "leave", "enter", "cld", "std", "rep", "repe",
+    "repne", "movsb", "movsd", "stosb", "stosd", "lodsb", "loop", "cmove",
+    "cmovne", "sete", "setne", "cpuid", "cqo", "cdq", "cbw", "xchg", "bt",
+    "bts", "btr", "ldr", "str", "ldp", "stp", "ldrb", "strb", "adr", "adrp",
+    "b", "bl", "blr", "br", "bx", "cbz", "cbnz", "tbz", "tbnz", "svc", "mrs",
+    "msr", "subs", "adds", "cmn", "csel", "cset", "madd", "msub", "udiv",
+    "sdiv", "lsl", "lsr", "asr", "orr", "eor", "mvn", "movk", "movz", "beq",
+    "bne", "bgt", "blt", "bge", "ble", "bhi", "blo", "text", "data", "bss",
+    "globl", "global", "section", "byte", "word", "long", "quad", "ascii",
+    "asciz", "string", "align", "type", "size", "file", "ident", "rax|",
+    "rbx|", "rcx|", "rdx|", "rsi|", "rdi|", "rbp|", "rsp|", "rip|", "eax|",
+    "ebx|", "ecx|", "edx|", "esi|", "edi|", "ebp|", "esp|", "eip|", "ax|",
+    "cx|", "dx|", "si|", "di|", "bp|", "sp|", "al|", "ah|", "bh|", "cl|",
+    "ch|", "dl|", "dh|", "cs|", "ds|", "es|", "fs|", "gs|", "ss|", "r0|",
+    "r1|", "r2|", "r3|", "r4|", "r5|", "r6|", "r7|", "r8|", "r9|", "r10|",
+    "r11|", "r12|", "r13|", "r14|", "r15|", "x0|", "x1|", "x2|", "x3|", "x4|",
+    "x5|", "x6|", "x7|", "x8|", "x9|", "x10|", "x11|", "x12|", "x13|", "x14|",
+    "x15|", "x16|", "x17|", "x18|", "x19|", "x20|", "x21|", "x22|", "x23|",
+    "x24|", "x25|", "x26|", "x27|", "x28|", "x29|", "x30|", "w0|", "w1|",
+    "w2|", "w3|", "w4|", "w5|", "w6|", "w7|", "w8|", "w9|", "w10|", "w11|",
+    "w12|", "w13|", "w14|", "w15|", "w16|", "w17|", "w18|", "w19|", "w20|",
+    "w21|", "w22|", "w23|", "w24|", "w25|", "w26|", "w27|", "w28|", "w29|",
+    "w30|", "lr|", "pc|", "xzr|", "wzr|", NULL
+};
+
 struct editorSyntax HLDB[] = {
     {"c", C_HL_extensions, C_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"python", PY_HL_extensions, PY_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"javascript", JS_HL_extensions, JS_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_BACKTICK_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_BACKTICK_STRINGS, NULL, NULL, NULL},
     {"typescript", TS_HL_extensions, JS_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_BACKTICK_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_BACKTICK_STRINGS, NULL, NULL, NULL},
     {"rust", RS_HL_extensions, RS_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_CHAR_LITERALS, NULL, NULL, NULL},
     {"go", GO_HL_extensions, GO_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_BACKTICK_RAW},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_BACKTICK_RAW, NULL, NULL, NULL},
     {"shell", SH_HL_extensions, SH_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"json", JSON_HL_extensions, JSON_HL_keywords, "", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
-    {"markdown", MD_HL_extensions, MD_HL_keywords, "", "<!--", "-->", 0},
-    {"html", HTML_HL_extensions, HTML_HL_keywords, "", "<!--", "-->", 0},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
+    {"markdown", MD_HL_extensions, MD_HL_keywords, "", "<!--", "-->", 0, NULL, NULL, NULL},
+    {"html", HTML_HL_extensions, HTML_HL_keywords, "", "<!--", "-->", 0, NULL, NULL, NULL},
     {"css", CSS_HL_extensions, CSS_HL_keywords, "", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"lua", LUA_HL_extensions, LUA_HL_keywords, "--", "--[[", "]]",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"ruby", RB_HL_extensions, RB_HL_keywords, "#", "=begin", "=end",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
-    {"make", MK_HL_extensions, MK_HL_keywords, "#", "", "", 0},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
+    {"make", MK_HL_extensions, MK_HL_keywords, "#", "", "", 0, NULL, NULL, NULL},
     {"fortran", F_HL_extensions, F_HL_keywords, "!", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"java", JAVA_HL_extensions, JAVA_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"csharp", CS_HL_extensions, CS_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"kotlin", KT_HL_extensions, KT_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"swift", SWIFT_HL_extensions, SWIFT_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"php", PHP_HL_extensions, PHP_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"sql", SQL_HL_extensions, SQL_HL_keywords, "--", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_KEYWORDS_NOCASE, NULL, NULL, NULL},
     {"yaml", YAML_HL_extensions, YAML_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"toml", TOML_HL_extensions, TOML_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"dockerfile", DOCKER_HL_extensions, DOCKER_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"perl", PERL_HL_extensions, PERL_HL_keywords, "#", "=pod", "=cut",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"r", R_HL_extensions, R_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS, NULL, NULL, NULL},
     {"zig", ZIG_HL_extensions, ZIG_HL_keywords, "//", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_CHAR_LITERALS, NULL, NULL, NULL},
     {"haskell", HS_HL_extensions, HS_HL_keywords, "--", "{-", "-}",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_CHAR_LITERALS, NULL, NULL, NULL},
     {"scala", SCALA_HL_extensions, SCALA_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"dart", DART_HL_extensions, DART_HL_keywords, "//", "/*", "*/",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"elixir", EX_HL_extensions, EX_HL_keywords, "#", "", "",
-     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_TRIPLE_QUOTES},
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS |
+     HL_TRIPLE_QUOTES, NULL, NULL, NULL},
     {"cobol", COBOL_HL_extensions, COBOL_HL_keywords, "*>", "", "",
      HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE |
-     HL_HYPHEN_WORDS | HL_FIXED_FORM_COMMENTS}
+     HL_HYPHEN_WORDS | HL_FIXED_FORM_COMMENTS |
+     HL_NO_ESCAPES, NULL, NULL, NULL},
+    {"pascal", PAS_HL_extensions, PAS_HL_keywords, "//", "{", "}",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE |
+     HL_NO_DQ_STRINGS | HL_NO_ESCAPES,
+     NULL, "(*", "*)"},
+    {"ada", ADA_HL_extensions, ADA_HL_keywords, "--", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_CHAR_LITERALS |
+     HL_KEYWORDS_NOCASE | HL_NO_ESCAPES,
+     NULL, NULL, NULL},
+    {"lisp", LISP_HL_extensions, LISP_HL_keywords, ";", "#|", "|#",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_HYPHEN_WORDS |
+     HL_NO_SQ_STRINGS,
+     NULL, NULL, NULL},
+    {"basic", BAS_HL_extensions, BAS_HL_keywords, "'", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE |
+     HL_NO_SQ_STRINGS | HL_NO_ESCAPES,
+     "REM", NULL, NULL},
+    {"forth", FORTH_HL_extensions, FORTH_HL_keywords, "\\", "(", ")",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE |
+     HL_SPACE_WORDS | HL_NO_SQ_STRINGS | HL_NO_ESCAPES,
+     NULL, NULL, NULL},
+    {"asm", ASM_HL_extensions, ASM_HL_keywords, ";", "", "",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE |
+     HL_NO_ESCAPES,
+     NULL, NULL, NULL},
+    {"gas", GAS_HL_extensions, GAS_HL_keywords, "# ", "/*", "*/",
+     HL_HIGHLIGHT_NUMBERS | HL_HIGHLIGHT_STRINGS | HL_KEYWORDS_NOCASE,
+     "//", NULL, NULL}
 };
 
 const unsigned int HLDB_ENTRIES = sizeof(HLDB) / sizeof(HLDB[0]);

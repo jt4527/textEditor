@@ -10,9 +10,28 @@ static int is_separator(int c) {
     return isspace(c) || c == '\0' || strchr(",.()+-/*=~%<>[];", c) != NULL;
 }
 
-/* Does c separate words? In COBOL a "-" is part of a word (END-IF). */
-static int ends_word(int c, int hyphen_words) {
-    return is_separator(c) && !(hyphen_words && c == '-');
+/* Does c separate words? In COBOL a "-" is part of a word (END-IF), and in
+   Forth anything but a space is (": square dup * ;"). */
+static int ends_word(int c, int flags) {
+    if (flags & HL_SPACE_WORDS) return c == '\0' || isspace((unsigned char)c);
+    return is_separator(c) && !((flags & HL_HYPHEN_WORDS) && c == '-');
+}
+
+/* Does comment marker m (len bytes) start at render[i]? A marker made of
+   letters (BASIC's REM) must be a whole word, in any case if the language
+   ignores case; in Forth every marker must be a word of its own. */
+static int markerAt(erow *r, int i, const char *m, int len, int prev_sep, int flags) {
+    if (!len || i + len > r->rsize) return 0;
+    int word = isalpha((unsigned char)m[0]) || (flags & HL_SPACE_WORDS);
+    if (word && !prev_sep) return 0;
+    int same = (isalpha((unsigned char)m[0]) && (flags & HL_KEYWORDS_NOCASE))
+                   ? !strncasecmp(&r->render[i], m, len)
+                   : !strncmp(&r->render[i], m, len);
+    if (!same) return 0;
+    if ((isalpha((unsigned char)m[len - 1]) || (flags & HL_SPACE_WORDS)) &&
+        !ends_word(r->render[i + len], flags))
+        return 0;   /* "REMAINDER" is not "REM"; in Forth "\foo" is not "\" */
+    return 1;
 }
 
 void editorUpdateSyntax(erow *row) {
@@ -28,18 +47,23 @@ void editorUpdateSyntax(erow *row) {
 
         char **keywords = CB->syntax->keywords;
 
-        char *scs = CB->syntax->singleline_comment_start;
-        char *mcs = CB->syntax->multiline_comment_start;
-        char *mce = CB->syntax->multiline_comment_end;
-
-        int scs_len = scs ? strlen(scs) : 0;
-        int mcs_len = mcs ? strlen(mcs) : 0;
-        int mce_len = mce ? strlen(mce) : 0;
+        struct editorSyntax *syn = CB->syntax;
+        int flags = syn->flags;
+        /* single-line markers, and block-comment pairs; index 0 or 1 */
+        const char *scs[2] = { syn->singleline_comment_start, syn->singleline_comment_start2 };
+        const char *mcs[2] = { syn->multiline_comment_start, syn->multiline_comment_start2 };
+        const char *mce[2] = { syn->multiline_comment_end, syn->multiline_comment_end2 };
+        int scs_len[2], mcs_len[2], mce_len[2];
+        for (int k = 0; k < 2; k++) {
+            scs_len[k] = scs[k] ? strlen(scs[k]) : 0;
+            mcs_len[k] = mcs[k] ? strlen(mcs[k]) : 0;
+            mce_len[k] = mce[k] ? strlen(mce[k]) : 0;
+            if (!mce_len[k]) mcs_len[k] = 0;   /* a pair needs both ends */
+        }
 
         int prev_sep = 1;
         int in_string = (r->idx > 0) ? CB->row[r->idx - 1].hl_open_string : 0;
-        int in_comment = (r->idx > 0 && CB->row[r->idx - 1].hl_open_comment);
-        int hyphen_words = CB->syntax->flags & HL_HYPHEN_WORDS;
+        int in_comment = (r->idx > 0) ? CB->row[r->idx - 1].hl_open_comment : 0;
 
         /* Fixed-format COBOL: columns 1-6 are a sequence number (digits or
            blanks) and a "*" or "/" in column 7 makes the whole line a
@@ -65,36 +89,41 @@ void editorUpdateSyntax(erow *row) {
             char c = r->render[i];
             unsigned char prev_hl = (i > 0) ? r->hl[i - 1] : HL_NORMAL;
 
-            if (scs_len && !in_string && !in_comment) {
-                if (!strncmp(&r->render[i], scs, scs_len)) {
-                    memset(&r->hl[i], HL_COMMENT, r->rsize - i);
-                    break;
-                }
+            if (!in_string && !in_comment &&
+                (markerAt(r, i, scs[0], scs_len[0], prev_sep, flags) ||
+                 markerAt(r, i, scs[1], scs_len[1], prev_sep, flags))) {
+                memset(&r->hl[i], HL_COMMENT, r->rsize - i);
+                break;
             }
 
-            if (mcs_len && mce_len && !in_string) {
-                if (in_comment) {
-                    r->hl[i] = HL_MLCOMMENT;
-                    if (!strncmp(&r->render[i], mce, mce_len)) {
-                        memset(&r->hl[i], HL_MLCOMMENT, mce_len);
-                        i += mce_len;
-                        in_comment = 0;
-                        prev_sep = 1;
-                        continue;
-                    } else {
-                        i++;
-                        continue;
-                    }
-                } else if (!strncmp(&r->render[i], mcs, mcs_len)) {
-                    memset(&r->hl[i], HL_MLCOMMENT, mcs_len);
-                    i += mcs_len;
-                    in_comment = 1;
+            if (in_comment && !in_string) {
+                /* inside a block comment: look for the matching end */
+                int k = in_comment - 1;
+                r->hl[i] = HL_MLCOMMENT;
+                if (i + mce_len[k] <= r->rsize &&
+                    !strncmp(&r->render[i], mce[k], mce_len[k])) {
+                    memset(&r->hl[i], HL_MLCOMMENT, mce_len[k]);
+                    i += mce_len[k];
+                    in_comment = 0;
+                    prev_sep = 1;
+                } else {
+                    i++;
+                }
+                continue;
+            }
+            if (!in_string) {
+                int k;
+                for (k = 0; k < 2; k++)
+                    if (markerAt(r, i, mcs[k], mcs_len[k], prev_sep, flags)) break;
+                if (k < 2) {
+                    memset(&r->hl[i], HL_MLCOMMENT, mcs_len[k]);
+                    i += mcs_len[k];
+                    in_comment = k + 1;
                     continue;
                 }
             }
 
-            if (CB->syntax->flags & HL_HIGHLIGHT_STRINGS) {
-                int flags = CB->syntax->flags;
+            if (flags & HL_HIGHLIGHT_STRINGS) {
                 if (in_string == OPEN_TRIPLE_DQ || in_string == OPEN_TRIPLE_SQ) {
                     /* inside """...""" or '''...''': ends at three quotes */
                     char q = (char)(in_string & 0xFF);
@@ -140,7 +169,7 @@ void editorUpdateSyntax(erow *row) {
                 }
                 if (in_string) {
                     r->hl[i] = HL_STRING;
-                    if (c == '\\' && i + 1 < r->rsize) {
+                    if (c == '\\' && i + 1 < r->rsize && !(flags & HL_NO_ESCAPES)) {
                         r->hl[i + 1] = HL_STRING;
                         i += 2;
                         continue;
@@ -149,13 +178,13 @@ void editorUpdateSyntax(erow *row) {
                     i++;
                     prev_sep = 1;
                     continue;
-                } else if (c == '"') {
+                } else if (c == '"' && !(flags & HL_NO_DQ_STRINGS)) {
                     in_string = '"';
                     r->hl[i] = HL_STRING;
                     i++;
                     continue;
-                } else if (c == '\'') {
-                    if (CB->syntax->flags & HL_CHAR_LITERALS) {
+                } else if (c == '\'' && !(flags & HL_NO_SQ_STRINGS)) {
+                    if (flags & HL_CHAR_LITERALS) {
                         /* ' is a char literal ('x' or '\x') or a lifetime
                            like 'a; only the char literal is a string. */
                         int clen = 0;
@@ -181,8 +210,15 @@ void editorUpdateSyntax(erow *row) {
                 }
             }
 
-            if (CB->syntax->flags & HL_HIGHLIGHT_NUMBERS) {
-                if ((isdigit((unsigned char)c) && (prev_sep || prev_hl == HL_NUMBER)) ||
+            if (flags & HL_HIGHLIGHT_NUMBERS) {
+                int digit_ok = 1;
+                if ((flags & HL_SPACE_WORDS) && prev_sep && isdigit((unsigned char)c)) {
+                    /* Forth: a number is a whole word ("2dup" is a word) */
+                    for (int k = i; k < r->rsize && !isspace((unsigned char)r->render[k]); k++)
+                        if (!isdigit((unsigned char)r->render[k]) && r->render[k] != '.')
+                            digit_ok = 0;
+                }
+                if ((digit_ok && isdigit((unsigned char)c) && (prev_sep || prev_hl == HL_NUMBER)) ||
                     (c == '.' && prev_hl == HL_NUMBER)) {
                     r->hl[i] = HL_NUMBER;
                     i++;
@@ -198,11 +234,11 @@ void editorUpdateSyntax(erow *row) {
                     int kw2 = keywords[j][klen - 1] == '|';
                     if (kw2) klen--;
 
-                    int same = (CB->syntax->flags & HL_KEYWORDS_NOCASE)
+                    int same = (flags & HL_KEYWORDS_NOCASE)
                                    ? !strncasecmp(&r->render[i], keywords[j], klen)
                                    : !strncmp(&r->render[i], keywords[j], klen);
                     if (same &&
-                        ends_word(r->render[i + klen], hyphen_words)) {
+                        ends_word(r->render[i + klen], flags)) {
                         memset(&r->hl[i], kw2 ? HL_KEYWORD2 : HL_KEYWORD1, klen);
                         i += klen;
                         break;
@@ -214,7 +250,7 @@ void editorUpdateSyntax(erow *row) {
                 }
             }
 
-            prev_sep = ends_word(c, hyphen_words);
+            prev_sep = ends_word(c, flags);
             i++;
         }
 
@@ -280,7 +316,8 @@ static struct editorSyntax *syntaxForShebang(void) {
         {"ksh", "shell"}, {"python", "python"}, {"node", "javascript"},
         {"nodejs", "javascript"}, {"deno", "javascript"}, {"ruby", "ruby"},
         {"perl", "perl"}, {"lua", "lua"}, {"Rscript", "r"}, {"elixir", "elixir"},
-        {"php", "php"},
+        {"php", "php"}, {"sbcl", "lisp"}, {"clisp", "lisp"}, {"guile", "lisp"},
+        {"racket", "lisp"}, {"gforth", "forth"},
     };
     for (size_t i = 0; i < sizeof(map) / sizeof(map[0]); i++)
         if (!strcmp(interp, map[i][0])) return syntaxNamed(map[i][1]);

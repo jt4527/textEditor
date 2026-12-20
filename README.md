@@ -352,7 +352,9 @@ Syntax highlighting
 Batteries-included filetypes: C/C++, Python, JavaScript, TypeScript, Rust,
 Go, shell, JSON, Markdown, HTML, CSS, Lua, Ruby, Make, Fortran, Java, C#,
 Kotlin, Swift, PHP, SQL, YAML, TOML, Dockerfile, Perl, R, Zig, Haskell,
-Scala, Dart, Elixir and COBOL. They are recognised by the end of the file name
+Scala, Dart, Elixir, COBOL, Pascal, Ada, Lisp (Common Lisp, Scheme, Racket,
+Emacs Lisp, Clojure), BASIC (QBasic, FreeBASIC, Visual Basic), Forth and
+assembly (NASM/MASM `.asm`, GNU as `.s`). They are recognised by the end of the file name
 (`.c`, `.py`, ...), by names like `Makefile` and `Dockerfile`, or for
 scripts without an extension by a first line such as `#!/bin/sh` or
 `#!/usr/bin/env python3`. SQL keywords match in any case.
@@ -363,6 +365,15 @@ hold a sequence number and a `*` or `/` in column 7 makes the whole line a
 comment. Keywords match in any case, and hyphenated words are kept whole
 (`WORKING-STORAGE` and `END-IF` are keywords, `MY-DATA` is not). Ctrl-/
 puts `*>` after the sequence and indicator columns on fixed-format lines.
+
+The other old languages have their quirks handled too: Pascal's `{ ... }`
+and `(* ... *)` comments and `'...'` strings (a backslash is just a
+character); BASIC's `'` and `REM` comments (`REMAINDER` is not a comment);
+Lisp's `;` and `#| ... |#` comments, with `'x` a quote rather than a string
+and hyphenated names kept whole; Forth's words made of punctuation
+(`: square dup * ;`), `\` and `( ... )` comments; and for GNU as, `# ` and
+`//` comments without mistaking ARM's `#1` immediates for one. Pascal, Ada,
+BASIC, Forth and assembly keywords match in any case.
 
 The languages are the `HLDB` array in `src/filetypes.c`. Adding one is a
 matter of adding an extension list, a keyword list (suffix a keyword with

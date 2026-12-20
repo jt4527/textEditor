@@ -529,6 +529,9 @@ LANGUAGES = [
     ("a.pl", "sub", "#"), ("a.R", "function", "#"), ("a.zig", "const", "//"),
     ("a.hs", "module", "--"), ("a.scala", "def", "//"), ("a.dart", "class", "//"),
     ("a.ex", "defmodule", "#"), ("a.cob", "MOVE", "*>"),
+    ("a.pas", "begin", "//"), ("a.adb", "procedure", "--"), ("a.lisp", "defun", ";"),
+    ("a.bas", "print", "'"), ("a.fs", "dup", "\\"), ("a.asm", "mov", ";"),
+    ("a.s", "mov", "# "),
 ]
 
 
@@ -595,6 +598,70 @@ def cobol_fixed_and_free_format(d):
     with Kilo(["free.cob"], cwd=d, cols=80, rows=10) as k:
         k.send("\x1f")                                   # free format: column 1
         assert k.lines()[0] == "1 *> IDENTIFICATION DIVISION.", k.lines()[0]
+
+
+OLD_PROGRAMS = {
+    "hello.pas": "program Hello; { a brace\n  comment } (* a paren\n  comment *)\n"
+                 "var s: string = 'C:\\path'; // line comment\nBEGIN writeln(s); end.\n",
+    "hello.adb": "procedure Hello is   -- comment\n   C : Character := 'x';\n"
+                 "   N : Natural := S'Length;\nbegin Put_Line (\"Hi \\ there\"); end Hello;\n",
+    "hello.lisp": "(defun greet (name) ; comment\n  (format t \"Hi ~a\" name))\n"
+                  "#| block\ncomment |# (define-syntax my-if 'sym)\n",
+    "hello.bas": "10 PRINT \"HELLO\" ' comment\n20 REM a remark\n"
+                 "30 LET REMAINDER = 5: rem lower case\n40 GOTO 10\n",
+    "hello.fs": ": square ( n -- n*n ) dup * ; \\ comment\n.\" hello\" cr 2dup \\foo\n",
+    "hello.asm": "section .text  ; comment\n    mov rax, 60\n    xor EDI, edi\n",
+    "hello.s": "    .globl main  # comment\nmain: mov x0, #1   // arm comment\n"
+               "    /* block */ ret\n",
+}
+
+# (file, line, text, which occurrence, colour)
+OLD_CHECKS = [
+    ("hello.pas", 1, "(*", 0, "cyan"), ("hello.pas", 2, "comment *)", 0, "cyan"),
+    ("hello.pas", 3, "'C", 0, "magenta"), ("hello.pas", 3, "// line", 0, "cyan"),
+    ("hello.pas", 4, "BEGIN", 0, "brown"),             # backslash didn't escape '
+    ("hello.adb", 1, "'x'", 0, "magenta"), ("hello.adb", 2, "Length", 0, "default"),
+    ("hello.adb", 3, "end", 0, "brown"),                # "\" didn't escape "
+    ("hello.lisp", 3, "define-syntax", 0, "brown"), ("hello.lisp", 3, "comment", 0, "cyan"),
+    ("hello.lisp", 3, "sym", 0, "default"),             # 'sym is not a string
+    ("hello.bas", 1, "REM", 0, "cyan"), ("hello.bas", 2, "REMAINDER", 0, "default"),
+    ("hello.bas", 2, "rem lower", 0, "cyan"), ("hello.bas", 0, "' comment", 0, "cyan"),
+    ("hello.fs", 0, ":", 0, "brown"), ("hello.fs", 0, "( n", 0, "cyan"),
+    ("hello.fs", 0, "*", 1, "brown"), ("hello.fs", 0, ";", 0, "brown"),
+    ("hello.fs", 1, "\" hello", 0, "magenta"), ("hello.fs", 1, "2dup", 0, "brown"),
+    ("hello.fs", 1, "\\foo", 0, "default"),
+    ("hello.asm", 1, "rax", 0, "green"), ("hello.asm", 2, "EDI", 0, "green"),
+    ("hello.s", 0, "# comment", 0, "cyan"), ("hello.s", 1, "#1", 0, "default"),
+    ("hello.s", 1, "// arm", 0, "cyan"), ("hello.s", 2, "ret", 0, "brown"),
+]
+
+
+@test
+def old_languages_details(d):
+    for name, text in OLD_PROGRAMS.items():
+        write(d, name, text)
+    bad = []
+    for name in OLD_PROGRAMS:
+        with Kilo([name], cwd=d, cols=70, rows=10) as k:
+            for f, y, text, n, colour in OLD_CHECKS:
+                if f != name:
+                    continue
+                line = k.screen.display[y]
+                x = -1
+                for _ in range(n + 1):
+                    x = line.find(text, x + 1)
+                got = k.screen.buffer[y][x].fg if x >= 0 else "missing"
+                if got != colour:
+                    bad.append((f, y, text, got, colour))
+    assert not bad, bad
+
+
+@test
+def basic_comment_toggle(d):
+    write(d, "t.bas", "PRINT 1\n")
+    with Kilo(["t.bas"], cwd=d) as k:
+        k.send("\x1f")
+        assert k.lines()[0] == "1 ' PRINT 1", k.lines()[0]
 
 
 # ---------------------------------------------------------------- themes ---
