@@ -85,6 +85,7 @@ void editorScroll(void) {
         CB->cx = editorSnapCx(row, CB->cx);
         CB->rx = editorRowCxToRx(row, CB->cx);
         ccol = editorRenderCol(row, CB->rx);
+        editorRectCursorCol(&ccol);   /* a block's cursor may be past the end */
         if (CB->rx < row->rsize) {
             int cp;
             utf8_decode(&row->render[CB->rx], row->rsize - CB->rx, &cp);
@@ -264,7 +265,8 @@ static int editorDrawRowSegment(struct abuf *ab, erow *row, int seg, int filerow
     }
 
     int sel1 = 0, sel2 = 0;
-    int has_sel = editorSelectionRxRange(row, filerow, &sel1, &sel2);
+    int has_sel = editorSelectionRxRange(row, filerow, &sel1, &sel2) ||
+                  editorRectRxRange(row, filerow, &sel1, &sel2);
 
     int m_rx1 = -1, m_rx2 = -1;
     if (match_valid) {
@@ -404,6 +406,11 @@ static void editorDrawStatusBar(struct abuf *ab, int focused) {
     char pre[64];
     pre[0] = '\0';
     if (editorMacroRecording()) strcat(pre, "REC ");
+    if (CB->rect) {
+        int h = CB->rect_ay - CB->cy, w = CB->rect_acol - CB->rect_ccol;
+        snprintf(pre + strlen(pre), sizeof(pre) - strlen(pre), "BLOCK %dx%d ",
+                 (h < 0 ? -h : h) + 1, w < 0 ? -w : w);
+    }
     if (E.modal) {
         strcat(pre, (E.mode == MODE_INSERT) ? "-- INSERT -- " : "-- NORMAL -- ");
     }
@@ -599,6 +606,7 @@ void editorDrawPane(struct abuf *lines, int focused, int *cur_y, int *cur_x) {
     if (CB->cy < CB->numrows) {
         erow *row = &CB->row[CB->cy];
         ccol = editorRenderCol(row, CB->rx);
+        editorRectCursorCol(&ccol);
         if (editor_wrap_cols > 0) {
             int seg = editorRowSegAt(row, CB->rx);
             int segstart = (row->wrap && seg < row->nwrap) ? row->wrap[seg] : 0;

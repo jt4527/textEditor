@@ -209,6 +209,12 @@ int editorReadKey(void) {
                         return base == ARROW_LEFT ? CTRL_SHIFT_ARROW_LEFT
                                                   : CTRL_SHIFT_ARROW_RIGHT;
                     }
+                    if (p2 == 4) {         /* Alt-Shift */
+                        if (base == ARROW_UP) return ALT_SHIFT_ARROW_UP;
+                        if (base == ARROW_DOWN) return ALT_SHIFT_ARROW_DOWN;
+                        if (base == ARROW_LEFT) return ALT_SHIFT_ARROW_LEFT;
+                        return ALT_SHIFT_ARROW_RIGHT;
+                    }
                     if (p2 == 3) {
                         if (base == ARROW_UP) return ALT_ARROW_UP;
                         if (base == ARROW_DOWN) return ALT_ARROW_DOWN;

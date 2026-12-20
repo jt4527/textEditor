@@ -333,6 +333,16 @@ void editorHandleMouse(void) {
     int y, x;
     editorScreenToPos(mouse_y, mx, &y, &x);
 
+    /* Alt-drag: a block (column) selection */
+    if ((b & 8) && button == 0 && !mouse_release && (!motion || CB->rect)) {
+        int col = (editor_wrap_cols > 0 && y < CB->numrows)
+                      ? editorRowCxToCol(&CB->row[y], x)
+                      : mx - editor_gw + CB->coloff;
+        editorRectMouse(!motion, y, col);
+        dragging = 0;
+        return;
+    }
+
     if (mouse_release) {
         dragging = 0;
         return;

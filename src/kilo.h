@@ -70,6 +70,10 @@ enum editorKey {
     CTRL_END,
     CTRL_DEL,        /* delete the word after the cursor */
     F1_KEY,          /* help */
+    ALT_SHIFT_ARROW_UP,    /* block (column) selection */
+    ALT_SHIFT_ARROW_DOWN,
+    ALT_SHIFT_ARROW_LEFT,
+    ALT_SHIFT_ARROW_RIGHT,
     F3_KEY,          /* start / stop recording a macro */
     F4_KEY,          /* play the macro */
     SHIFT_F4_KEY,    /* play it a number of times */
@@ -206,6 +210,10 @@ struct editorBuffer {
     int save_seq;            /* undo_seq as of the last save/open */
     int sx, sy;      /* selection anchor, in char coordinates */
     int selecting;   /* a selection is active */
+    int rect;                    /* a block (column) selection is active */
+    int rect_ay, rect_acol;      /* its anchor: row and screen column */
+    int rect_ccol;               /* the cursor's screen column (may be past
+                                    the end of the line) */
     int sel_explicit; /* set with Ctrl-Space: plain arrows extend the selection */
     /* Up/Down aim for this screen column (within a wrapped segment), so
        passing through a short line doesn't lose the cursor's column */
@@ -254,6 +262,7 @@ struct editorConfig {
     int last_char;                /* previous key was a plain character */
     char *clipboard;
     int clipboard_len;
+    int clipboard_rect;           /* the clipboard holds a copied block */
     char statusmsg[256];
     time_t statusmsg_time;
     int in_prompt;                /* a prompt is reading keys: keep its text */
@@ -462,6 +471,16 @@ void editorDrawGrep(void);
 void editorSearchFiles(const char *start);
 void editorListBar(struct abuf *ab, const char *text);
 int editorListText(struct abuf *ab, const char *s, int len, int maxcols);
+
+/* rect.c -- Column (rectangle) editing */
+int editorRectActive(void);
+int editorRectRxRange(erow *row, int filerow, int *rx1, int *rx2);
+int editorRectCursorCol(int *col);
+void editorRectExit(void);
+void editorRectMouse(int start, int y, int col);
+void editorRectPaste(void);
+int editorRectKey(int c);
+void editorOsc52Copy(const char *data, int len);
 
 /* filter.c -- Send the selection (or the file) through a shell command */
 void editorFilter(void);

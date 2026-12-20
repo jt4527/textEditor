@@ -139,6 +139,24 @@ Selection and clipboard
     Ctrl-X        cut the selection
     Ctrl-V        paste; typing/Enter/Backspace over a selection replaces it
 
+Column (block) editing
+
+    Alt-Shift-arrows  select a block of columns over several lines (or drag
+                  with Alt held); it can reach past the end of short lines,
+                  and the status bar shows BLOCK lines x columns
+    typing        goes onto every line of the block at once (short lines
+                  are padded with spaces); a block with no width is a
+                  column of cursors
+    Backspace / Delete  delete the block, or with no width, one column on
+                  every line
+    Ctrl-C / Ctrl-X  copy / cut the block; Ctrl-V then pastes it as a block
+                  wherever the cursor is
+    Esc           back to normal editing (so does any other key)
+
+Columns are screen columns, so a block lines up with what you see even
+with tabs or wide characters. Handy for commenting out a few lines, adding
+a column to a table, or lining up assignments.
+
 Pasting with the terminal's own paste (e.g. Ctrl-Shift-V or Cmd-V) also
 works: kilo turns on "bracketed paste", so pasted text is inserted exactly
 as it is -- no auto-indent or auto-pairs mangling it -- and one Ctrl-Z

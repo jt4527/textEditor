@@ -1237,7 +1237,8 @@ def random_keys_do_not_crash(d):
             CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
             ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~", CTRL_P, CTRL_T,
             ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07",
-            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S", "\x1b[19~", "\x1b[19;2~", "\x1b|"]
+            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S", "\x1b[19~", "\x1b[19;2~", "\x1b|", "\x1b[1;4A", "\x1b[1;4B",
+            "\x1b[1;4C", "\x1b[1;4D", "\x1b[<8;6;3M", "\x1b[<40;9;5M"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)
@@ -1462,6 +1463,78 @@ def filter_can_be_stopped_and_empty_output_works(d):
         assert k.lines()[0].strip() in ("", "1", "~"), k.lines()[0]
         k.send(k.CTRL("s"))
     assert read(d, "f.txt") == "", repr(read(d, "f.txt"))
+
+
+# ----------------------------------------------------------------- block ---
+
+AS_UP, AS_DOWN, AS_RIGHT, AS_LEFT = "\x1b[1;4A", "\x1b[1;4B", "\x1b[1;4C", "\x1b[1;4D"
+
+
+@test
+def block_typing_and_deleting_on_many_lines(d):
+    write(d, "b.txt", "x = 1\nyy = 2\nz\n\u65e5\u672c = 3\n")
+    with Kilo(["b.txt"], cwd=d, cols=60) as k:
+        # a thin block in column 0 over all four lines: comment them out
+        k.keys(AS_DOWN, AS_DOWN, AS_DOWN)
+        assert "BLOCK 4x0" in k.lines()[-2], k.lines()[-2]
+        k.keys("#", " ")
+        assert [l[2:] for l in k.lines()[:4]] == [
+            "# x = 1", "# yy = 2", "# z", "# \u65e5\u672c = 3"], k.lines()[:4]
+        k.keys(k.BS, k.BS)                         # and back out again
+        assert [l[2:] for l in k.lines()[:4]] == [
+            "x = 1", "yy = 2", "z", "\u65e5\u672c = 3"], k.lines()[:4]
+        k.send(k.ESC)
+        assert "BLOCK" not in k.lines()[-2]
+        # a block from column 4 past the end of short lines: typing pads them
+        k.keys(CTRL_HOME, k.RIGHT, k.RIGHT, k.RIGHT, k.RIGHT)
+        k.keys(AS_DOWN, AS_DOWN, AS_DOWN, AS_RIGHT, AS_RIGHT)
+        assert "BLOCK 4x2" in k.lines()[-2], k.lines()[-2]
+        k.send("|")
+        assert [l[2:] for l in k.lines()[:4]] == [
+            "x = |", "yy =|", "z   |", "\u65e5\u672c| 3"], k.lines()[:4]
+        k.send(k.ESC)
+        k.send(k.CTRL("z"))                        # one undo for the lot
+        k.send(k.CTRL("s"))
+    assert read(d, "b.txt") == "x = 1\nyy = 2\nz\n\u65e5\u672c = 3\n", read(d, "b.txt")
+
+
+@test
+def block_copy_cut_and_paste(d):
+    write(d, "b.txt", "ab12cd\nef34gh\nij56kl\n\tx\n")
+    with Kilo(["b.txt"], cwd=d, cols=60) as k:
+        k.keys(k.RIGHT, k.RIGHT)
+        k.keys(AS_DOWN, AS_DOWN, AS_RIGHT, AS_RIGHT)
+        k.send(k.CTRL("x"))                        # cut the digits
+        assert [l[2:] for l in k.lines()[:3]] == ["abcd", "efgh", "ijkl"], k.lines()[:3]
+        assert "BLOCK" not in k.lines()[-2]
+        k.keys(k.END)                              # paste as a block at the end
+        k.send(k.CTRL("v"))
+        assert [l[2:] for l in k.lines()[:3]] == ["abcd12", "efgh34", "ijkl56"], k.lines()[:3]
+        # copy a block from the middle and paste it after the tab (col 8)
+        k.keys(CTRL_HOME, k.RIGHT)
+        k.keys(AS_DOWN, AS_RIGHT)
+        k.send(k.CTRL("c"))
+        k.keys(k.DOWN, k.DOWN, k.DOWN, k.HOME, k.RIGHT)
+        k.send(k.CTRL("v"))                        # second line is past the end
+        k.send(k.CTRL("s"))
+    assert read(d, "b.txt") == "abcd12\nefgh34\nijkl56\n\tbx\n        f\n", repr(read(d, "b.txt"))
+
+
+@test
+def block_with_the_mouse_and_ordinary_keys_leave_it(d):
+    write(d, "b.txt", "one\ntwo\nthree\n")
+    with Kilo(["b.txt"], cwd=d, cols=60) as k:
+        gw = k.lines()[0].index("o")               # width of the line-number gutter
+        k.send("\x1b[<8;%d;1M" % (gw + 2))        # Alt-press at "n" of "one"
+        k.send("\x1b[<40;%d;3M" % (gw + 3))       # Alt-drag to row 3
+        k.send("\x1b[<8;%d;3m" % (gw + 3))
+        assert "BLOCK 3x1" in k.lines()[-2], k.lines()[-2]
+        k.send("_")
+        assert [l[2:] for l in k.lines()[:3]] == ["o_e", "t_o", "t_ree"], k.lines()[:3]
+        k.send(k.UP)                               # back to normal editing
+        assert "BLOCK" not in k.lines()[-2]
+        k.send("!")
+        assert k.lines()[1] == "2 t_!o", k.lines()[1]
 
 
 # -------------------------------------------------------------- runner ---

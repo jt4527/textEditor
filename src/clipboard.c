@@ -58,6 +58,7 @@ void editorSetMark(void) {
 void editorClearSelection(void) {
     CB->selecting = 0;
     CB->sel_explicit = 0;
+    CB->rect = 0;
 }
 
 void editorDeleteSelection(void) {
@@ -103,7 +104,7 @@ void editorDeleteSelection(void) {
 
 /* Ask supporting terminals (kitty, alacritty, wezterm, ...) to put the
    copied text on the system clipboard. Other terminals ignore it. */
-static void editorOsc52Copy(const char *data, int len) {
+void editorOsc52Copy(const char *data, int len) {
     if (len <= 0 || len > 60000) return;
 
     static const char tbl[] =
@@ -167,6 +168,7 @@ void editorCopySelection(void) {
     free(E.clipboard);
     E.clipboard = buf;
     E.clipboard_len = total;
+    E.clipboard_rect = 0;
     editorClipboardRemember(buf, total);
 
     editorClearSelection();
@@ -265,6 +267,10 @@ void editorPaste(void) {
         return;
     }
 
+    if (E.clipboard_rect) {        /* a copied block goes in as a block */
+        editorRectPaste();
+        return;
+    }
     editorInsertText(E.clipboard, E.clipboard_len);
 
     editorSetStatusMessage("Pasted %d character%s",

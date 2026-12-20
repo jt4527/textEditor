@@ -12,6 +12,13 @@ void editorProcessKeypress(void) {
     int c = editorReadKey();
     E.prev_key = last_key;     /* Ctrl-P twice cycles completions, etc. */
     last_key = c;
+    if (!(E.modal && E.mode == MODE_NORMAL) && editorRectKey(c)) {
+        /* a block (column) selection took the key */
+        CB->want_valid = 0;
+        editorPasteForget();
+        quit_times = E.quit_times;
+        return;
+    }
     int normal_mode = E.modal && E.mode == MODE_NORMAL;
     int prev_was_char = E.last_char;
     E.last_char = 0;
