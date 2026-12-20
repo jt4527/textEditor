@@ -167,6 +167,7 @@ void editorCopySelection(void) {
     free(E.clipboard);
     E.clipboard = buf;
     E.clipboard_len = total;
+    editorClipboardRemember(buf, total);
 
     editorClearSelection();
     if (E.osc52) editorOsc52Copy(buf, total);
@@ -268,4 +269,98 @@ void editorPaste(void) {
 
     editorSetStatusMessage("Pasted %d character%s",
                            E.clipboard_len, E.clipboard_len == 1 ? "" : "s");
+}
+
+/*** clipboard history (Alt-V after a paste) ***/
+
+/* Every copy and cut is also kept here, newest first. Ctrl-V always pastes
+   the newest; pressing Alt-V straight after a paste swaps the pasted text
+   for the copy before it, and so on back (like Emacs's M-y). */
+
+#define HISTORY_MAX 30
+
+static char *history[HISTORY_MAX];
+static int history_len[HISTORY_MAX];
+static int nhistory = 0;
+
+/* The paste that Alt-V may replace: which undo step it was, and the
+   selection it replaced (if any), so a swap can replace that too. */
+static struct {
+    int valid;
+    struct editorBuffer *buf;
+    struct undoTransaction *txn;
+    int idx;                        /* which history entry is pasted */
+    int had_sel, sy1, sx1, sy2, sx2;
+} last_paste;
+
+void editorClipboardRemember(const char *text, int len) {
+    if (nhistory > 0 && history_len[0] == len && !memcmp(history[0], text, len))
+        return;                     /* the same as the last copy */
+    if (nhistory == HISTORY_MAX) free(history[--nhistory]);
+    memmove(&history[1], &history[0], sizeof(char *) * nhistory);
+    memmove(&history_len[1], &history_len[0], sizeof(int) * nhistory);
+    history[0] = malloc(len + 1);
+    memcpy(history[0], text, len);
+    history[0][len] = '\0';
+    history_len[0] = len;
+    nhistory++;
+}
+
+static struct undoTransaction *topUndo(void) {
+    return CB->undo.count ? CB->undo.items[CB->undo.count - 1] : NULL;
+}
+
+/* Ctrl-V: paste the clipboard as one undo step, remembering it for Alt-V. */
+void editorPasteTracked(void) {
+    int sy1, sx1, sy2, sx2;
+    int had_sel = editorSelectionRange(&sy1, &sx1, &sy2, &sx2);
+    struct undoTransaction *before = topUndo();
+    editorBeginTransaction(0, 0);
+    editorPaste();
+    editorEndTransaction();
+    last_paste.valid = (topUndo() != before && topUndo() != NULL);
+    last_paste.buf = CB;
+    last_paste.txn = topUndo();
+    last_paste.idx = 0;
+    last_paste.had_sel = had_sel;
+    last_paste.sy1 = sy1; last_paste.sx1 = sx1;
+    last_paste.sy2 = sy2; last_paste.sx2 = sx2;
+}
+
+/* Any other key ends the chance to swap the paste. */
+void editorPasteForget(void) {
+    last_paste.valid = 0;
+}
+
+/* Alt-V: replace what was just pasted with the copy before it. */
+void editorPastePrevious(void) {
+    if (!last_paste.valid || last_paste.buf != CB || topUndo() != last_paste.txn) {
+        editorSetStatusMessage("Alt-V swaps in earlier copies right after a paste (Ctrl-V)");
+        return;
+    }
+    if (nhistory < 2) {
+        editorSetStatusMessage("Only one thing has been copied so far");
+        return;
+    }
+    int idx = (last_paste.idx + 1) % nhistory;
+
+    editorUndo();                   /* take the last paste back out ... */
+    editorBeginTransaction(0, 0);   /* ... and put the earlier copy in */
+    if (last_paste.had_sel) {
+        CB->sy = last_paste.sy1;
+        CB->sx = last_paste.sx1;
+        CB->cy = last_paste.sy2;
+        CB->cx = last_paste.sx2;
+        CB->selecting = 1;
+        editorDeleteSelection();
+    } else {
+        editorClearSelection();
+    }
+    editorInsertText(history[idx], history_len[idx]);
+    editorEndTransaction();
+
+    last_paste.txn = topUndo();
+    last_paste.idx = idx;
+    editorSetStatusMessage("Earlier copy %d of %d (Alt-V again for the one before)",
+                           idx + 1, nhistory);
 }

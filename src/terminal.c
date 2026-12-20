@@ -188,9 +188,9 @@ int editorReadKey(void) {
                     }
                     return base;
                 } else if (final_byte == 'H') {
-                    return (p2 == 5) ? CTRL_HOME : HOME_KEY;
+                    return (p2 == 5) ? CTRL_HOME : (p2 == 2) ? SHIFT_HOME : HOME_KEY;
                 } else if (final_byte == 'F') {
-                    return (p2 == 5) ? CTRL_END : END_KEY;
+                    return (p2 == 5) ? CTRL_END : (p2 == 2) ? SHIFT_END : END_KEY;
                 } else if (final_byte == 'P' && p1 == 1) {
                     return F1_KEY; /* \x1b[1;<mods>P */
                 } else if (final_byte == 'n' && p1 == 5 && testSync()) {

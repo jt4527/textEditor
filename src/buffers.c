@@ -43,6 +43,7 @@ void editorCloseBuffer(void) {
     }
 
     editorSwapRemove(CB);
+    editorPlaceRemember(CB);
     for (int i = 0; i < CB->numrows; i++) editorFreeRow(&CB->row[i]);
     free(CB->row);
     free(CB->filename);

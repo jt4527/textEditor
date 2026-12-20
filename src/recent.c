@@ -116,3 +116,107 @@ int editorRecentFiles(char ***list) {
     *list = recent;
     return nrecent;
 }
+
+/*** save place: where the cursor was in each file ***/
+
+/* "line column path" per file, most recent first, in the same folder as
+   the recent-files list. Turn off with "save-place = no". */
+
+#define PLACES_MAX 300
+
+struct place { char *path; int cy, cx; };
+static struct place places[PLACES_MAX];
+static int nplaces = 0;
+static int places_loaded = 0;
+
+static char *placesPath(int create) {
+    char *recent_path = recentPath(create);
+    if (!recent_path) return NULL;
+    char *slash = strrchr(recent_path, '/');
+    char *path = malloc((slash - recent_path) + strlen("/places") + 1);
+    sprintf(path, "%.*s/places", (int)(slash - recent_path), recent_path);
+    free(recent_path);
+    return path;
+}
+
+static void placesLoad(void) {
+    if (places_loaded) return;
+    places_loaded = 1;
+    char *path = placesPath(0);
+    if (!path) return;
+    FILE *fp = fopen(path, "r");
+    free(path);
+    if (!fp) return;
+    char *line = NULL;
+    size_t cap = 0;
+    while (nplaces < PLACES_MAX && getline(&line, &cap, fp) != -1) {
+        int cy, cx, n = 0;
+        if (sscanf(line, "%d %d %n", &cy, &cx, &n) < 2 || line[n] != '/') continue;
+        line[strcspn(line, "\r\n")] = '\0';
+        places[nplaces].path = strdup(line + n);
+        places[nplaces].cy = cy;
+        places[nplaces].cx = cx;
+        nplaces++;
+    }
+    free(line);
+    fclose(fp);
+}
+
+/* Remember where the cursor is in this buffer's file. */
+void editorPlaceRemember(struct editorBuffer *b) {
+    if (!E.save_place || !b->filename) return;
+    char full[PATH_MAX];
+    if (realpath(b->filename, full) == NULL) return;
+    placesLoad();
+
+    int found = -1;
+    for (int i = 0; i < nplaces; i++)
+        if (!strcmp(places[i].path, full)) { found = i; break; }
+    struct place p;
+    if (found >= 0) {
+        p = places[found];
+        memmove(&places[1], &places[0], sizeof(struct place) * found);
+    } else {
+        if (nplaces == PLACES_MAX) free(places[--nplaces].path);
+        memmove(&places[1], &places[0], sizeof(struct place) * nplaces);
+        nplaces++;
+        p.path = strdup(full);
+    }
+    p.cy = b->cy;
+    p.cx = b->cx;
+    places[0] = p;
+
+    char *path = placesPath(1);
+    if (!path) return;
+    struct abuf ab = ABUF_INIT;
+    for (int i = 0; i < nplaces; i++) {
+        char num[32];
+        int n = snprintf(num, sizeof(num), "%d %d ", places[i].cy, places[i].cx);
+        abAppend(&ab, num, n);
+        abAppend(&ab, places[i].path, strlen(places[i].path));
+        abAppend(&ab, "\n", 1);
+    }
+    editorWriteFileAtomic(path, ab.b ? ab.b : "", ab.len, 0600);
+    abFree(&ab);
+    free(path);
+}
+
+/* Put the cursor back where it was when this file was last left. */
+void editorPlaceRestore(void) {
+    if (!E.save_place || !CB->filename || CB->numrows == 0) return;
+    char full[PATH_MAX];
+    if (realpath(CB->filename, full) == NULL) return;
+    placesLoad();
+    for (int i = 0; i < nplaces; i++) {
+        if (strcmp(places[i].path, full)) continue;
+        int cy = places[i].cy, cx = places[i].cx;
+        if (cy >= CB->numrows) cy = CB->numrows - 1;
+        if (cy < 0) cy = 0;
+        if (cx > CB->row[cy].size) cx = CB->row[cy].size;
+        if (cx < 0) cx = 0;
+        CB->cy = cy;
+        CB->cx = cx;
+        E.scroll_center = 1;
+        return;
+    }
+}

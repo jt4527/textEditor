@@ -6,9 +6,12 @@
 
 void editorProcessKeypress(void) {
     static int quit_times = -1;
+    static int last_key = 0;
     if (quit_times < 0) quit_times = E.quit_times;
 
     int c = editorReadKey();
+    E.prev_key = last_key;     /* Ctrl-P twice cycles completions, etc. */
+    last_key = c;
     int normal_mode = E.modal && E.mode == MODE_NORMAL;
     int prev_was_char = E.last_char;
     E.last_char = 0;
@@ -39,7 +42,10 @@ void editorProcessKeypress(void) {
                 return;
             }
             /* quitting on purpose discards the changes: drop recovery files */
-            for (int i = 0; i < E.numbuffers; i++) editorSwapRemove(&E.buf[i]);
+            for (int i = 0; i < E.numbuffers; i++) {
+                editorSwapRemove(&E.buf[i]);
+                editorPlaceRemember(&E.buf[i]);
+            }
             exit(0);
             break;
         }
@@ -57,11 +63,17 @@ void editorProcessKeypress(void) {
             break;
 
         case HOME_KEY:
-            CB->cx = 0;
-            break;
-
         case END_KEY:
-            if (CB->cy < CB->numrows) CB->cx = CB->row[CB->cy].size;
+        case SHIFT_HOME:
+        case SHIFT_END:
+            /* Shift extends the selection; plain Home/End drop a Shift one */
+            if (c == SHIFT_HOME || c == SHIFT_END) {
+                if (!CB->selecting) editorSetMark();
+            } else if (CB->selecting && !CB->sel_explicit) {
+                editorClearSelection();
+            }
+            if (c == HOME_KEY || c == SHIFT_HOME) CB->cx = 0;
+            else if (CB->cy < CB->numrows) CB->cx = CB->row[CB->cy].size;
             break;
 
         case CTRL_KEY('f'):
@@ -79,6 +91,7 @@ void editorProcessKeypress(void) {
         case CTRL_KEY('o'): {
             char *f = editorPickFile(NULL);
             if (f) {
+                editorJumpRecord();
                 editorAddBuffer(f);
                 free(f);
             }
@@ -126,9 +139,15 @@ void editorProcessKeypress(void) {
             break;
 
         case CTRL_KEY('v'):
-            editorBeginTransaction(0, 0);
-            editorPaste();
-            editorEndTransaction();
+            editorPasteTracked();
+            break;
+
+        case CTRL_KEY('p'):
+            if (!normal_mode) editorComplete();
+            break;
+
+        case CTRL_KEY('t'):
+            if (!normal_mode) editorTranspose();
             break;
 
         case 0: /* Ctrl-Space */
@@ -180,6 +199,7 @@ void editorProcessKeypress(void) {
         case CTRL_HOME:
         case CTRL_END:
             if (CB->selecting && !CB->sel_explicit) editorClearSelection();
+            editorJumpRecord();
             if (c == CTRL_HOME || CB->numrows == 0) {
                 CB->cy = 0;
                 CB->cx = 0;
@@ -285,6 +305,16 @@ void editorProcessKeypress(void) {
                 int k = c - META_BASE;
                 if (k == 'r' || k == 'R') {
                     editorReplace();
+                } else if (k == 'v' || k == 'y') {
+                    if (!normal_mode) editorPastePrevious();  /* Alt-V, Alt-Y */
+                } else if (k == 'q') {
+                    if (!normal_mode) editorRewrap();         /* Alt-Q */
+                } else if (k == 'u' || k == 'l' || k == 'c') {
+                    if (!normal_mode) editorChangeCase(k);    /* Alt-U/L/C */
+                } else if (k == ',') {
+                    editorJumpBack();                         /* Alt-, */
+                } else if (k == '.') {
+                    editorJumpForward();                      /* Alt-. */
                 } else if (k == '\\') {
                     editorSplitToggle();             /* Alt-\ */
                 } else if (k == 'F') {
@@ -305,6 +335,7 @@ void editorProcessKeypress(void) {
                 } else if (k >= '1' && k <= '9') {
                     int n = k - '1';
                     if (n < E.numbuffers) {
+                        if (n != E.active) editorJumpRecord();
                         E.active = n;
                         editorSetStatusMessage("Buffer %d: %s", n + 1,
                             CB->filename ? CB->filename : "[No Name]");
@@ -335,5 +366,7 @@ void editorProcessKeypress(void) {
     }
 
     if (!vertical) CB->want_valid = 0;
+    if (c != CTRL_KEY('v') && c != META_KEY('v') && c != META_KEY('y'))
+        editorPasteForget();   /* Alt-V only swaps a paste just made */
     quit_times = E.quit_times;
 }

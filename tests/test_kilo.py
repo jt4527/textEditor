@@ -1060,6 +1060,164 @@ def split_screen_closing_a_buffer(d):
         assert panes(k)[0] == ("1 Zint a;", "1 Zint a;"), panes(k)[0]
 
 
+# ------------------------------------------------------- Emacs-ish extras ---
+
+CTRL_P, CTRL_T = "\x10", "\x14"
+ALT_V, ALT_Q = "\x1bv", "\x1bq"
+ALT_U, ALT_L, ALT_C = "\x1bu", "\x1bl", "\x1bc"
+ALT_COMMA, ALT_DOT = "\x1b,", "\x1b."
+SHIFT_END = "\x1b[1;2F"
+
+
+@test
+def word_completion_cycles_nearest_first(d):
+    write(d, "c.txt", "alpha alphabet alpine\nal\nalmond\n")
+    with Kilo(["c.txt"], cwd=d) as k:
+        k.keys(k.DOWN, k.END)
+        got = []
+        for _ in range(5):
+            k.send(CTRL_P)
+            got.append(k.lines()[1][2:])
+        # earlier words nearest first, then later ones, then back to "al"
+        assert got == ["alpine", "alphabet", "alpha", "almond", "al"], got
+        k.send(CTRL_P)
+        k.send(CTRL_P)
+        k.send(k.CTRL("z"))                       # one undo for the lot
+        assert k.lines()[1] == "2 al", k.lines()[1]
+        k.keys(k.HOME)
+        k.send(CTRL_P)
+        assert "completes the word before the cursor" in k.lines()[-1]
+
+
+@test
+def word_completion_uses_other_buffers(d):
+    write(d, "a.txt", "configuration\n")
+    write(d, "b.txt", "conf\n")
+    with Kilo(["a.txt", "b.txt"], cwd=d) as k:
+        k.send("\x1b2")
+        k.send(k.END)
+        k.send(CTRL_P)
+        assert k.lines()[0] == "1 configuration", k.lines()[0]
+
+
+@test
+def clipboard_history_with_alt_v(d):
+    write(d, "v.txt", "one\ntwo\nthree\n\n")
+    with Kilo(["v.txt"], cwd=d) as k:
+        for _ in range(3):                         # copy each line in turn
+            k.keys(k.HOME, SHIFT_END, k.CTRL("c"), k.DOWN)
+        k.send(k.CTRL("v"))
+        assert k.lines()[3] == "4 three", k.lines()[3]
+        k.send(ALT_V)
+        assert k.lines()[3] == "4 two", k.lines()[3]
+        k.send(ALT_V)
+        assert k.lines()[3] == "4 one", k.lines()[3]
+        k.send(ALT_V)                              # round to the newest again
+        assert k.lines()[3] == "4 three", k.lines()[3]
+        k.send(k.CTRL("z"))                        # undoes the paste
+        assert k.lines()[3] == "4", k.lines()[3]
+        k.send("x")
+        k.send(ALT_V)                              # only straight after a paste
+        assert "right after a paste" in k.lines()[-1]
+        k.keys(k.UP, k.HOME, SHIFT_END)            # paste over a selection...
+        k.send(k.CTRL("v"))
+        k.send(ALT_V)                              # ...and swap: still replaces it
+        assert k.lines()[2] == "3 two", k.lines()[2]
+
+
+@test
+def change_case_and_transpose(d):
+    write(d, "t.txt", "hello world\nteh \u00e9a\n")
+    with Kilo(["t.txt"], cwd=d) as k:
+        k.send(ALT_U)
+        assert k.lines()[0] == "1 HELLO world" and k.cursor() == (0, 7)
+        k.send(ALT_C)
+        assert k.lines()[0] == "1 HELLO World", k.lines()[0]
+        k.keys(k.HOME, SHIFT_END)
+        k.send(ALT_L)                              # the selection
+        assert k.lines()[0] == "1 hello world", k.lines()[0]
+        k.keys(k.ESC, k.DOWN, k.HOME, k.RIGHT, k.RIGHT)
+        k.send(CTRL_T)
+        assert k.lines()[1] == "2 the \u00e9a", k.lines()[1]
+        k.send(k.END)
+        k.send(CTRL_T)                             # at the end: the last two
+        assert k.lines()[1] == "2 the a\u00e9", k.lines()[1]
+        k.keys(k.HOME)
+        k.send(ALT_U)
+        k.send(ALT_U)
+        assert k.lines()[1] == "2 THE A\u00c9", k.lines()[1]
+
+
+@test
+def rewrap_comments_and_text(d):
+    write(d, ".kilorc", "wrap-column = 30\n")
+    write(d, "p.py", "    # This is a long comment that goes on and on past the wrap\n"
+                     "    # column. And a second line.\n\nx = 1\n")
+    write(d, "n.md", "- a list item that is long enough to need wrapping here\n"
+                     "- the next item\n")
+    with Kilo(["p.py", "n.md"], cwd=d, cols=80) as k:
+        k.send(ALT_Q)
+        lines = [l[2:] for l in k.lines()[:6]]
+        assert lines == ["    # This is a long comment", "    # that goes on and on past",
+                         "    # the wrap column. And a", "    # second line.", "",
+                         "x = 1"], lines
+        k.keys(k.DOWN, k.DOWN, k.DOWN, k.DOWN, k.DOWN)
+        k.send(ALT_Q)                              # code: refused
+        assert "looks like code" in k.lines()[-1], k.lines()[-1]
+        k.send("\x1b2")
+        k.send(ALT_Q)
+        assert [l[2:] for l in k.lines()[:3]] == [
+            "- a list item that is long", "  enough to need wrapping here",
+            "- the next item"], k.lines()[:3]           # exactly 30 columns fits
+        k.send(k.CTRL("z"))                        # one undo step
+        k.send(k.CTRL("s"))
+    assert read(d, "n.md").startswith("- a list item that is long enough to need "
+                                      "wrapping here\n")
+
+
+@test
+def jump_back_and_forward(d):
+    write(d, "n.txt", "".join("line %d\n" % i for i in range(1, 101)))
+    write(d, "o.txt", "other\n")
+    with Kilo(["n.txt"], cwd=d) as k:
+        where = lambda: k.lines()[-2].split("|")[-2].strip()
+        k.send(k.CTRL("g"))
+        k.send("80\r")
+        k.send(k.CTRL("f"))
+        k.send("line 40$\r")
+        k.send(k.CTRL("o"))
+        k.send("o.txt\r")
+        assert k.lines()[-2].startswith("[2/2] o.txt"), k.lines()[-2]
+        k.send(ALT_COMMA)
+        assert k.lines()[-2].startswith("[1/2] n.txt") and where() == "40/100"
+        k.send(ALT_COMMA)
+        assert where() == "80/100", where()
+        k.send(ALT_COMMA)
+        assert where() == "1/100", where()
+        k.send(ALT_COMMA)
+        assert "No earlier place" in k.lines()[-1]
+        k.keys(ALT_DOT, ALT_DOT)
+        assert where() == "40/100", where()
+        k.send(ALT_DOT)
+        assert k.lines()[-2].startswith("[2/2] o.txt"), k.lines()[-2]
+
+
+@test
+def save_place_reopens_where_you_were(d):
+    write(d, "n.txt", "".join("line %d\n" % i for i in range(1, 101)))
+    with Kilo(["n.txt"], cwd=d) as k:
+        k.send(k.CTRL("g"))
+        k.send("70\r")
+        k.keys(k.RIGHT, k.RIGHT)
+        k.send(k.CTRL("q"))
+    with Kilo(["n.txt"], cwd=d) as k:
+        assert k.lines()[-2].endswith("70/100 | col 3"), k.lines()[-2]
+        assert "line 70" in k.screen_text()
+    write(d, ".kilorc", "save-place = no\n")
+    with Kilo(["n.txt"], cwd=d) as k:
+        assert k.lines()[-2].endswith("1/100 | col 1"), k.lines()[-2]
+
+
 # ---------------------------------------------------------- robustness ---
 
 @test
@@ -1077,7 +1235,8 @@ def random_keys_do_not_crash(d):
             CTRL_LEFT, CTRL_RIGHT, CTRL_SHIFT_RIGHT, CTRL_HOME, CTRL_END,
             CTRL_DEL, CTRL_BS, ALT_BS, F1, "\x1b[6~", CTRL_SLASH, "`", '"""',
             CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
-            ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~"]
+            ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~", CTRL_P, CTRL_T,
+            ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)

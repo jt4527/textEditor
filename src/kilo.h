@@ -36,7 +36,7 @@
 
 /*** defines ***/
 
-#define KILO_VERSION "0.7.0"
+#define KILO_VERSION "0.8.0"
 
 #define CTRL_KEY(k) ((k) & 0x1f)
 #define META_KEY(k) ((k) + 0x2000)
@@ -71,6 +71,8 @@ enum editorKey {
     CTRL_DEL,        /* delete the word after the cursor */
     F1_KEY,          /* help */
     F5_KEY,          /* reload the file from disk */
+    SHIFT_HOME,      /* select to the start / end of the line */
+    SHIFT_END,
     F6_KEY,          /* switch pane */
     ALT_ARROW_LEFT,  /* switch to the left / right pane */
     ALT_ARROW_RIGHT
@@ -258,6 +260,8 @@ struct editorConfig {
     void (*idle_hook)(void);      /* run when no key has come for ~0.1s */
     int recent_files;             /* remember recently opened files */
     int auto_reload;              /* reload unmodified files changed on disk */
+    int save_place;               /* reopen files where the cursor was */
+    int prev_key;                 /* the key before the one being handled */
 };
 
 extern struct editorConfig E;
@@ -315,6 +319,7 @@ void editorSelectSyntaxHighlight(void);
 /* utf8.c -- UTF-8 decoding and display widths */
 int utf8_is_cont(int c);
 int utf8_decode(const char *s, int n, int *cp);
+int utf8_encode(int cp, char *buf);
 int utf8_is_control(int cp);
 int utf8_width(int cp);
 int editorCharLen(erow *row, int at);
@@ -375,6 +380,7 @@ void editorDeleteWordBack(void);
 void editorDeleteWordForward(void);
 int editorTrimTrailingWhitespace(void);
 void editorToggleComment(void);
+int editorWrapLimit(void);
 
 /* clipboard.c -- Selection, copy, cut and paste */
 int editorSelectionRange(int *sy1, int *sx1, int *sy2, int *sx2);
@@ -386,6 +392,10 @@ void editorCopySelection(void);
 void editorInsertText(const char *text, int len);
 void editorCutSelection(void);
 void editorPaste(void);
+void editorClipboardRemember(const char *text, int len);
+void editorPasteTracked(void);
+void editorPasteForget(void);
+void editorPastePrevious(void);
 
 /* fileio.c -- Reading and writing files */
 char *editorRowsToString(int *buflen);
@@ -429,6 +439,8 @@ int editorStyleSeq(int style, int reverse, char *buf, int size);
 /* recent.c -- The list of recently opened files, kept between sessions */
 void editorRecentAdd(const char *filename);
 int editorRecentFiles(char ***list);
+void editorPlaceRemember(struct editorBuffer *b);
+void editorPlaceRestore(void);
 
 /* picker.c -- The Ctrl-O file picker: recent files, folders, filtering */
 void editorDrawPicker(void);
@@ -449,6 +461,18 @@ void editorSplitToggle(void);
 void editorSplitFocus(int p);
 void editorSplitBufferClosed(int idx);
 void editorSplitDrawOther(struct abuf *lines);
+
+/* text.c -- Word completion, rewrapping paragraphs, case changes, transpose */
+void editorComplete(void);
+void editorChangeCase(int key);
+void editorTranspose(void);
+void editorRewrap(void);
+
+/* jumps.c -- Jump back (Alt-,) and forward (Alt-.) between places */
+void editorJumpRecord(void);
+void editorJumpRecordAt(int cy, int cx);
+void editorJumpBack(void);
+void editorJumpForward(void);
 
 /* help.c -- The F1 help screen: every key on one scrollable page */
 void editorDrawHelp(void);

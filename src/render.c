@@ -414,7 +414,7 @@ static void editorDrawStatusBar(struct abuf *ab, int focused) {
 
     const char *name = CB->filename ? CB->filename : "[No Name]";
     char post[64];
-    snprintf(post, sizeof(post), " - %d lines%s", CB->numrows,
+    snprintf(post, sizeof(post), " - %d line%s%s", CB->numrows, CB->numrows == 1 ? "" : "s",
              editorBufferDirty(CB) ? " (modified)" : "");
 
     int ccol = (CB->cy < CB->numrows) ? editorRowCxToCol(&CB->row[CB->cy], CB->cx) : 0;

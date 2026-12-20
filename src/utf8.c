@@ -119,3 +119,19 @@ int editorStrFit(const char *s, int len, int maxcols) {
     }
     return i;
 }
+
+/* Encode a code point as UTF-8 into buf (at least 4 bytes); returns the
+   number of bytes. */
+int utf8_encode(int cp, char *buf) {
+    unsigned char *u = (unsigned char *)buf;
+    if (cp < 0x80) { u[0] = cp; return 1; }
+    if (cp < 0x800) { u[0] = 0xC0 | (cp >> 6); u[1] = 0x80 | (cp & 0x3F); return 2; }
+    if (cp < 0x10000) {
+        u[0] = 0xE0 | (cp >> 12); u[1] = 0x80 | ((cp >> 6) & 0x3F);
+        u[2] = 0x80 | (cp & 0x3F);
+        return 3;
+    }
+    u[0] = 0xF0 | (cp >> 18); u[1] = 0x80 | ((cp >> 12) & 0x3F);
+    u[2] = 0x80 | ((cp >> 6) & 0x3F); u[3] = 0x80 | (cp & 0x3F);
+    return 4;
+}

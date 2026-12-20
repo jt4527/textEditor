@@ -68,6 +68,8 @@ the file that defines it; everything else is `static` to its file.
     recovery.c   recovery files for unsaved changes
     buffers.c    multiple buffers
     help.c       the F1 help screen
+    text.c       word completion, rewrapping, case changes, transpose
+    jumps.c      jumping back and forward
     picker.c     the Ctrl-O file picker
     grep.c       search in all files
     split.c      split screen: two panes side by side
@@ -130,6 +132,7 @@ Selection and clipboard
 
     Ctrl-Space    set the mark; plain arrows then extend the selection
     Shift-arrows  select without the mark (plain arrows collapse this kind)
+    Shift-Home/End  select to the start / end of the line
     Ctrl-Shift-Left/Right  select a word at a time
     Ctrl-C        copy the selection (Esc clears a selection)
     Ctrl-X        cut the selection
@@ -305,6 +308,29 @@ show as an inverse letter (`^A` as `A`). For correct widths the terminal's
 locale should be a UTF-8 one (`LANG=en_GB.UTF-8` or similar), which is the
 default on most systems.
 
+Borrowed from Emacs
+
+    Ctrl-P        complete the word before the cursor from words in your
+                  open files, nearest first; again for the next one, and
+                  round to what you typed (one Ctrl-Z undoes it)
+    Alt-V         straight after a paste: swap in the copy before it, and
+                  so on back through your last 30 copies (also Alt-Y)
+    Alt-Q         rewrap the paragraph (or the selected lines) to the wrap
+                  column: plain text and Markdown (list items keep their
+                  bullet and indent), and comments in code (each line keeps
+                  its "#", "//", " *" ...); code itself is left alone
+    Alt-U / Alt-L / Alt-C  upper-case / lower-case / capitalise the
+                  selection, or the word from the cursor on (moving past it)
+    Ctrl-T        swap the two characters around the cursor ("teh" -> "the")
+    Alt-, / Alt-. jump back / forward through the places you jumped from:
+                  searches, Ctrl-G, Ctrl-Home/End, opening a file or a
+                  search result, switching buffer -- across files
+
+Files open where you left them: kilo remembers the cursor position of the
+last 300 files (in `~/.local/state/kilo/places`, next to the recent-files
+list) when you save, close a buffer or quit. `save-place = no` turns this
+off.
+
 Editing behaviour
 
 * Soft indent: with `soft-tabs = yes` (the default) the Tab key inserts
@@ -431,6 +457,7 @@ See `kilorc.example` for a documented sample. Recognised keys:
     mouse yes|no        click, drag-select and wheel-scroll (default yes)
     recent-files yes|no remember recently opened files for Ctrl-O (default yes)
     auto-reload yes|no  reload unmodified files changed on disk (default yes)
+    save-place yes|no   reopen files where the cursor was (default yes)
     theme NAME          default, night, paper or mono (see Colour themes)
     color-PART STYLE    change one colour of the theme (see Colour themes)
     show-whitespace yes|no   show tabs as → and trailing spaces as · (no)

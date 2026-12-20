@@ -166,6 +166,8 @@ void editorFind(void) {
         editorSearchFiles(query);
         free(query);
     } else if (query) {
+        if (CB->cy != saved_cy || CB->cx != saved_cx)
+            editorJumpRecordAt(saved_cy, saved_cx);   /* Alt-, comes back */
         free(query);
     } else {
         CB->cx = saved_cx;

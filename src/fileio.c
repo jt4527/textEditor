@@ -233,6 +233,7 @@ void editorOpen(char *filename) {
     editorLoadHistory(filename);
     editorRecentAdd(filename);
     editorCheckSwap();
+    editorPlaceRestore();
 }
 
 /*** reloading files changed on disk ***/
@@ -390,6 +391,7 @@ void editorSave(void) {
         editorSaveHistory();
         editorSwapRemove(CB);
         editorRecentAdd(CB->filename);
+        editorPlaceRemember(CB);
         if (trimmed)
             editorSetStatusMessage("%d bytes written to disk (trimmed %d line%s)",
                                    len, trimmed, trimmed == 1 ? "" : "s");

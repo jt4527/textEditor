@@ -54,6 +54,9 @@ mouse = yes
 # (otherwise kilo just says so; F5 reloads by hand). Default: yes
 auto-reload = yes
 
+# Reopen files with the cursor where it was last time. Default: yes
+save-place = yes
+
 # Remember recently opened files, listed first by Ctrl-O. Default: yes
 recent-files = yes
 

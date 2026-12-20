@@ -4,7 +4,7 @@
 
 /*** editor operations ***/
 
-static int editorWrapLimit(void) {
+int editorWrapLimit(void) {
     int limit = editor_textcols;
     if (limit < 1) limit = 1;
     if (E.wrap_column > 0 && E.wrap_column < limit) limit = E.wrap_column;
@@ -241,6 +241,7 @@ void editorGoToLine(void) {
         return;
     }
     if (n > CB->numrows) n = CB->numrows;
+    editorJumpRecord();
     CB->cy = n - 1;
     CB->cx = 0;
     E.scroll_center = 1; /* show it mid-screen if it is off screen */

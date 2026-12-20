@@ -419,6 +419,7 @@ static void openResult(int i) {
     struct grepResult *r = &res[i];
     char path[PATH_MAX];
     snprintf(path, sizeof(path), "%s", files[r->file]);
+    editorJumpRecord();
     editorAddBuffer(path);
     if (!CB->filename) return;
     int y = r->line - 1;

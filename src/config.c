@@ -19,6 +19,7 @@ void editorSetDefaults(void) {
     E.trim_ws = 0;
     E.recent_files = 1;
     E.auto_reload = 1;
+    E.save_place = 1;
     E.show_ws = 0;
 
     E.mode = MODE_NORMAL;
@@ -114,6 +115,9 @@ static void editorConfigApply(char *line) {
     } else if (!strcmp(key, "show-whitespace")) {
         b = editorConfigBool(val);
         if (b != -1) E.show_ws = b;
+    } else if (!strcmp(key, "save-place")) {
+        b = editorConfigBool(val);
+        if (b != -1) E.save_place = b;
     } else if (!strcmp(key, "auto-reload")) {
         b = editorConfigBool(val);
         if (b != -1) E.auto_reload = b;
