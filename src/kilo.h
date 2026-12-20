@@ -268,6 +268,8 @@ struct editorConfig {
     int recent_files;             /* remember recently opened files */
     int auto_reload;              /* reload unmodified files changed on disk */
     int save_place;               /* reopen files where the cursor was */
+    int compile_open;             /* the compile screen (F7) is showing */
+    char *compile_command;        /* compile-command from the config */
     int prev_key;                 /* the key before the one being handled */
     long undo_group;              /* nonzero while a macro plays: tags its
                                      changes so Ctrl-Z undoes them together */
@@ -458,6 +460,13 @@ char *editorPickFile(const char *start_text);
 /* grep.c -- Search in all files under the current folder */
 void editorDrawGrep(void);
 void editorSearchFiles(const char *start);
+void editorListBar(struct abuf *ab, const char *text);
+int editorListText(struct abuf *ab, const char *s, int len, int maxcols);
+
+/* compile.c -- Run a build command and jump to the errors it reports */
+void editorDrawCompile(void);
+void editorCompile(void);
+void editorCompileNext(int dir);
 
 /* split.c -- Two panes side by side */
 int editorSplitOn(void);
@@ -485,6 +494,7 @@ void editorJumpForward(void);
 
 /* macro.c -- Keyboard macros: record keys (F3), play them back (F4) */
 int editorMacroRecording(void);
+int editorMacroPlaying(void);
 void editorMacroKeyStart(void);
 void editorMacroRecordByte(char c);
 void editorMacroDropKey(void);

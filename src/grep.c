@@ -264,7 +264,7 @@ static int listRows(void) {
     return rows < 1 ? 1 : rows;
 }
 
-static void bar(struct abuf *ab, const char *text) {
+void editorListBar(struct abuf *ab, const char *text) {
     int len = strlen(text);
     int fit = editorStrFit(text, len, E.screencols);
     abAppend(ab, "\x1b[0;7m", 6);
@@ -275,7 +275,7 @@ static void bar(struct abuf *ab, const char *text) {
 
 /* Append text (tabs and control characters made safe) of at most maxcols
    columns; returns the columns used. */
-static int putText(struct abuf *ab, const char *s, int len, int maxcols) {
+int editorListText(struct abuf *ab, const char *s, int len, int maxcols) {
     int used = 0;
     for (int i = 0; i < len;) {
         int cp;
@@ -320,12 +320,12 @@ static void drawResultLine(struct abuf *ab, struct grepResult *r, int selected) 
         avail -= 3;
     }
 
-    int used = putText(ab, t + start, r->col - start, avail);
+    int used = editorListText(ab, t + start, r->col - start, avail);
     if (!selected) abAppend(ab, seq, editorStyleSeq(HL_MATCH, 0, seq, sizeof(seq)));
     else abAppend(ab, "\x1b[1m", 4);
-    used += putText(ab, t + r->col, r->len, avail - used);
+    used += editorListText(ab, t + r->col, r->len, avail - used);
     abAppend(ab, selected ? "\x1b[0;7m" : "\x1b[0m", selected ? 6 : 4);
-    used += putText(ab, t + r->col + r->len, strlen(t + r->col + r->len), avail - used);
+    used += editorListText(ab, t + r->col + r->len, strlen(t + r->col + r->len), avail - used);
     if (selected)
         for (; used < avail; used++) abAppend(ab, " ", 1);
     abAppend(ab, "\x1b[0m", 4);
@@ -353,7 +353,7 @@ void editorDrawGrep(void) {
         snprintf(title, sizeof(title), " Search in files: %d match%s in %d file%s%s",
                  nmatches, nmatches == 1 ? "" : "es", nfiles, nfiles == 1 ? "" : "s",
                  truncated ? " (stopped there)" : "");
-    bar(&ab, title);
+    editorListBar(&ab, title);
     abAppend(&ab, "\r\n", 2);
 
     abAppend(&ab, "\x1b[1m > \x1b[0m", 11);
@@ -368,7 +368,7 @@ void editorDrawGrep(void) {
                 char seq[STYLE_LEN + 16];
                 abAppend(&ab, seq, editorStyleSeq(HL_KEYWORD2, 0, seq, sizeof(seq)));
                 abAppend(&ab, "\x1b[1m ", 5);
-                putText(&ab, res[i].text, strlen(res[i].text), E.screencols - 1);
+                editorListText(&ab, res[i].text, strlen(res[i].text), E.screencols - 1);
                 abAppend(&ab, "\x1b[0m", 4);
             } else {
                 drawResultLine(&ab, &res[i], i == sel);
@@ -379,7 +379,7 @@ void editorDrawGrep(void) {
         abAppend(&ab, "\x1b[K\r\n", 5);
     }
 
-    bar(&ab, " Enter open | Up/Down choose | Ctrl-U clear | Esc back (the search is kept)");
+    editorListBar(&ab, " Enter open | Up/Down choose | Ctrl-U clear | Esc back (the search is kept)");
 
     char pos[32];
     int col = 4 + editorStrWidth(query, fit);

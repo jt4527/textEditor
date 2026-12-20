@@ -57,6 +57,9 @@ auto-reload = yes
 # Reopen files with the cursor where it was last time. Default: yes
 save-place = yes
 
+# The command F7 runs. Default: make, if there is a makefile here
+# compile-command = make -j4
+
 # Remember recently opened files, listed first by Ctrl-O. Default: yes
 recent-files = yes
 

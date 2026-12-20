@@ -20,6 +20,8 @@ void editorSetDefaults(void) {
     E.recent_files = 1;
     E.auto_reload = 1;
     E.save_place = 1;
+    E.compile_open = 0;
+    E.compile_command = NULL;
     E.show_ws = 0;
 
     E.mode = MODE_NORMAL;
@@ -115,6 +117,9 @@ static void editorConfigApply(char *line) {
     } else if (!strcmp(key, "show-whitespace")) {
         b = editorConfigBool(val);
         if (b != -1) E.show_ws = b;
+    } else if (!strcmp(key, "compile-command")) {
+        free(E.compile_command);
+        E.compile_command = *val ? strdup(val) : NULL;
     } else if (!strcmp(key, "save-place")) {
         b = editorConfigBool(val);
         if (b != -1) E.save_place = b;

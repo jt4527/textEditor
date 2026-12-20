@@ -27,6 +27,7 @@ static int play_key = 0;     /* next key to play */
 static int play_pos = 0, play_end = 0;
 
 int editorMacroRecording(void) { return recording; }
+int editorMacroPlaying(void) { return playing; }
 
 static void keysClear(struct keys *k) {
     k->len = 0;

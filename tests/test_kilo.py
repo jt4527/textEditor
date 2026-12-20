@@ -1237,7 +1237,7 @@ def random_keys_do_not_crash(d):
             CTRL_O, "\x15", "\x17", ALT_SHIFT_F, ALT_BACKSLASH, ALT_LEFT,
             ALT_RIGHT, F6, "\x1b2", "\x0e", "\x17", "\x1b[15~", CTRL_P, CTRL_T,
             ALT_V, ALT_Q, ALT_U, ALT_L, ALT_C, ALT_COMMA, ALT_DOT, "\x07",
-            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S"]
+            "\x1bOR", "\x1bOS", "\x1bOS", "\x1b[1;2S", "\x1b[19~", "\x1b[19;2~"]
     with Kilo(["f.c"], cwd=d, cols=30, rows=8) as k:
         for i in range(400):
             k.send(rng.choice(keys), wait=0.005, sync=False)
@@ -1328,6 +1328,77 @@ def macro_keeps_esc_apart_and_works_in_prompts(d):
         k.send(F4)
         k.send(F4)
         assert [l[2:] for l in k.lines()[:3]] == ["x jfoo y", "jfoo", "jfoo"], k.lines()[:3]
+
+
+# --------------------------------------------------------------- compile ---
+
+F7 = "\x1b[18~"
+F8 = "\x1b[19~"
+SHIFT_F8 = "\x1b[19;2~"
+
+
+@test
+def compile_lists_errors_and_jumps_to_them(d):
+    write(d, "a.c", "int main(void) {\n    return x;\n}\n")
+    write(d, "b.py", "import os\n\nos.boom()\n")
+    os.makedirs(os.path.join(d, "sub"))
+    write(d, "sub/c.h", "one\ntwo\nthree\n")
+    write(d, "build.sh",
+          "echo 'cc -o a a.c'\n"
+          "echo 'a.c:2:12: error: \x27x\x27 undeclared'\n"
+          "echo 'a.c:1:5: note: in main'\n"
+          "echo \"make: Entering directory '$PWD/sub'\"\n"
+          "echo 'c.h:3: warning: something odd'\n"
+          "echo \"make: Leaving directory '$PWD/sub'\"\n"
+          "echo '  File \"b.py\", line 3, in <module>'\n"
+          "exit 2\n", 0o755)
+    with Kilo(["a.c"], cwd=d, cols=80, rows=14) as k:
+        k.send(F7)
+        assert "type a command" in k.lines()[0], k.lines()[0]
+        k.send("./build.sh\r")
+        assert k.wait_until(lambda: "failed (exit 2)" in k.lines()[0]), k.screen_text()
+        assert "2 errors, 1 warning" in k.lines()[0], k.lines()[0]
+        k.send("\r")                              # the first error is chosen
+        assert k.cursor()[0] == 1 and k.lines()[1].startswith("2 "), k.screen_text()
+        assert "1/3 a.c:2: error:" in k.lines()[-1], k.lines()[-1]
+        k.send(F8)                                 # skips the note, into sub/
+        assert "2/3 sub/c.h:3: warning" in k.lines()[-1], k.lines()[-1]
+        assert k.lines()[2].startswith("3 three"), k.screen_text()
+        k.send(F8)
+        assert "3/3 b.py:3:" in k.lines()[-1], k.lines()[-1]
+        k.send(F8)                                 # round to the first again
+        assert "1/3 a.c:2:" in k.lines()[-1], k.lines()[-1]
+        k.send(SHIFT_F8)
+        assert "3/3 b.py:3:" in k.lines()[-1], k.lines()[-1]
+
+
+@test
+def compile_saves_first_runs_again_and_stops(d):
+    write(d, ".kilorc", "compile-command = cat t.txt; exit 0\n")
+    write(d, "t.txt", "old\n")
+    with Kilo(["t.txt"], cwd=d, cols=80) as k:
+        k.send("new ")
+        k.send(F7)
+        assert "$ cat t.txt; exit 0" in k.lines()[1], k.lines()[1]
+        k.send("\r")
+        assert k.wait_until(lambda: "finished OK" in k.lines()[0]), k.screen_text()
+        assert "new old" in k.screen_text(), k.screen_text()    # saved first
+        assert "0 errors" in k.lines()[0]
+        k.send("\x1b")
+        k.send(F8)
+        assert "no errors" in k.lines()[-1], k.lines()[-1]
+        k.send(F7)                                 # runs straight away now
+        assert k.wait_until(lambda: "finished OK" in k.lines()[0]), k.screen_text()
+        k.send(k.CTRL("u"))
+        k.send("echo start; sleep 30\r")
+        assert k.wait_until(lambda: "start" in k.screen_text()), k.screen_text()
+        assert "running" in k.lines()[0], k.lines()[0]
+        t0 = time.time()
+        k.send("\x1b")                           # Esc stops it
+        assert k.wait_until(lambda: "stopped" in k.lines()[0], 3), k.lines()[0]
+        assert time.time() - t0 < 3
+        k.send("\x1b")
+        assert k.lines()[0].startswith("1 new old"), k.lines()[0]
 
 
 # -------------------------------------------------------------- runner ---

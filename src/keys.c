@@ -213,6 +213,18 @@ void editorProcessKeypress(void) {
             editorShowHelp();
             break;
 
+        case F7_KEY:
+            editorCompile();
+            break;
+
+        case F8_KEY:
+            editorCompileNext(1);
+            break;
+
+        case SHIFT_F8_KEY:
+            editorCompileNext(-1);
+            break;
+
         case F3_KEY:
             editorMacroStartStop();
             break;

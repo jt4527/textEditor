@@ -339,6 +339,24 @@ prompts, the file picker, switching files. Each playback (however many
 times it runs) is undone by one Ctrl-Z. A typical use: record "search for
 X, change it, move on", then play it 20 times.
 
+Compiling
+
+    F7            save every modified file and run the build; the output
+                  streams onto a screen of its own
+    Enter         open the chosen error at its line and column (the first
+                  error is chosen when the build finishes)
+    F8 / Shift-F8 back in the editor: the next / previous error, with its
+                  message in the status bar (F8 skips notes)
+    Esc           stop a build that's running, or go back to the editor
+
+The first F7 shows the command so you can change it: `make` if there is a
+makefile, or `compile-command` from your config; after that F7 runs it
+again straight away (Ctrl-U clears it on the compile screen to type another
+one -- tests, a linter, `grep -n`, anything). Kilo understands the
+`file:line:column:` form most compilers and tools print (gcc, clang, rustc,
+go, grep -n, eslint...) and Python tracebacks, follows make's "Entering
+directory" messages, and colours errors, warnings and notes.
+
 Files open where you left them: kilo remembers the cursor position of the
 last 300 files (in `~/.local/state/kilo/places`, next to the recent-files
 list) when you save, close a buffer or quit. `save-place = no` turns this
@@ -471,6 +489,8 @@ See `kilorc.example` for a documented sample. Recognised keys:
     recent-files yes|no remember recently opened files for Ctrl-O (default yes)
     auto-reload yes|no  reload unmodified files changed on disk (default yes)
     save-place yes|no   reopen files where the cursor was (default yes)
+    compile-command CMD the command F7 runs (default: make, if there is a
+                        makefile)
     theme NAME          default, night, paper or mono (see Colour themes)
     color-PART STYLE    change one colour of the theme (see Colour themes)
     show-whitespace yes|no   show tabs as → and trailing spaces as · (no)

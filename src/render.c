@@ -516,6 +516,10 @@ void editorRefreshScreen(void) {
         editorDrawGrep();
         return;
     }
+    if (E.compile_open) {
+        editorDrawCompile();
+        return;
+    }
     int full = E.screencols;
     int rows = E.screenrows + 1;          /* text lines + the status bar */
     struct abuf *mine = calloc(rows, sizeof(struct abuf));
